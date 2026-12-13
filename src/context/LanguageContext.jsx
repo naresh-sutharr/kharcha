@@ -463,6 +463,7 @@ const DICTIONARY = {
   "Checking…": "जाँच हो रही है…",
   "Every rupee, shown honestly.": "हर रुपये का सच्चा हिसाब।",
   "Later": "बाद में",
+  "All entries": "सारी एंट्री",
   "A fresh new look with animations": "नया सुंदर डिज़ाइन और एनिमेशन",
   "Papa can now switch months and see old hisab": "पापा अब महीना बदलकर पुराना हिसाब देख सकते हैं",
   "Change the month to see old hisab": "महीना बदलकर पुराना हिसाब देखें",

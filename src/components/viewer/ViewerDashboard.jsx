@@ -72,7 +72,8 @@ export default function ViewerDashboard({ onTabChange }) {
 
   const hour = now.getHours();
   const hello = hour < 12 ? t('Good morning, Papa') : hour < 17 ? t('Namaste, Papa') : t('Good evening, Papa');
-  const recent = monthTxs.filter(x => x.type !== 'fixed').slice(0, 6);
+  // Every entry of the chosen month (Mila, Kharch, Kiraya/Fees), newest first — no limit.
+  const recent = [...monthTxs].sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`));
 
   return (
     <>
@@ -164,7 +165,7 @@ export default function ViewerDashboard({ onTabChange }) {
 
           {/* Recent entries (individual only) */}
           <div className="ghar-list-head">
-            <h2>{isNow ? t('Recent entries') : t('Entries')}</h2>
+            <h2>{t('All entries')} <span className="count-pill">{recent.length}</span></h2>
             <button className="link-btn" style={{ fontSize: 14 }} onClick={() => onTabChange('transactions')}>{t('See all')} <ChevronRight size={15} /></button>
           </div>
           <div className="ghar-list stagger reveal" style={{ '--i': 6 }}>
