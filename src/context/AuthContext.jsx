@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { hashPin, verifyPin } from '../utils/crypto';
-import { bioVerify } from '../utils/biometric';
+import { bioVerify, bioEnabled } from '../utils/biometric';
+
+const ADMIN_BIO_WINDOW = 2 * 60 * 1000; // PIN must follow the fingerprint within 2 minutes
 
 // ─────────────────────────────────────────────────────────────────
 //  AUTH — 100% local, zero network calls. Instant login always.
@@ -54,9 +56,17 @@ export function AuthProvider({ children }) {
     };
   }, [role, resetLockTimer]);
 
+  // Admin with fingerprint turned on (this phone): BOTH are needed every time —
+  // fingerprint first (gives a short one-time pass), then the PIN. PIN check itself is unchanged.
+  const adminBioPass = useRef(0);
   async function loginAsAdmin(pin) {
     const hash = await getPinHash('admin');
     const ok = await verifyPin(pin, hash);
+    if (ok && bioEnabled('admin')) {
+      const fresh = Date.now() - adminBioPass.current < ADMIN_BIO_WINDOW;
+      adminBioPass.current = 0;
+      if (!fresh) return false;
+    }
     if (ok) { setRole('admin'); return true; }
     return false;
   }
@@ -69,11 +79,13 @@ export function AuthProvider({ children }) {
   }
 
   // Fingerprint / Face shortcut (added). The PIN path above is unchanged.
+  // Papa: fingerprint alone opens. Admin: fingerprint only unlocks the PIN step (returns 'pin').
   async function loginWithBiometric(forRole) {
     if (forRole !== 'admin' && forRole !== 'viewer') return false;
     const ok = await bioVerify(forRole);
-    if (ok) { setRole(forRole); return true; }
-    return false;
+    if (!ok) { if (forRole === 'admin') adminBioPass.current = 0; return false; }
+    if (forRole === 'admin') { adminBioPass.current = Date.now(); return 'pin'; }
+    setRole(forRole); return true;
   }
 
   async function changePin(forRole, oldPin, newPin) {

@@ -24,7 +24,7 @@ function BioRow({ role, label, t }) {
   return (
     <button className="set-row" onClick={flip} disabled={ok === false} aria-pressed={on}>
       <span className="si" style={{ background: 'var(--gold-soft)', color: 'var(--gold-deep)' }}><Fingerprint size={18} /></span>
-      <span className="sx">{t('Fingerprint / Face')} · {label}<small>{ok === false ? t('Not available on this phone') : t('On this phone only · PIN still works')}</small></span>
+      <span className="sx">{t('Fingerprint / Face')} · {label}<small>{ok === false ? t('Not available on this phone') : (role === 'admin' ? t('Fingerprint + PIN every time · this phone only') : t('On this phone only · PIN still works'))}</small></span>
       <span className={`switch ${on ? 'on' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true"><i /></span>
     </button>
   );
