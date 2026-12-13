@@ -1,4 +1,5 @@
 import { useBackHandler } from './utils/backStack';
+import { useStatusBarColor } from './utils/statusBar';
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useData } from './context/DataContext';
@@ -110,11 +111,8 @@ export default function App() {
   // Each login starts on the current month.
   useEffect(() => { const d = new Date(); setViewMonth({ y: d.getFullYear(), m: d.getMonth() }); }, [role]);
 
-  // Match the phone's status-bar colour to the top of the current screen (no light strip above dark screens).
-  useEffect(() => {
-    const top = role === 'admin' && activeTab === 'dashboard' ? '#0d2f40' : '#06222e';
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', top));
-  }, [role, activeTab]);
+  // Phone status bar = exact colour at the top of the current screen (no strip, no haze).
+  useStatusBarColor({ role, pendingRole, activeTab });
 
   // Phone Back: from any section go back to the dashboard; from the PIN screen back to role select.
   useBackHandler(!!role && activeTab !== 'dashboard', () => setActiveTab('dashboard'));

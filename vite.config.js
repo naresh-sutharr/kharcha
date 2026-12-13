@@ -12,7 +12,7 @@ export default defineConfig({
         name: 'Family Ledger — Hisab Kitab',
         short_name: 'Hisab Kitab',
         description: 'Transparent expense & allowance tracking between student and father',
-        theme_color: '#06222e',
+        theme_color: '#d2bba7',
         background_color: '#06222e',
         display: 'standalone',
         orientation: 'portrait',

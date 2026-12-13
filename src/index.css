@@ -2520,3 +2520,25 @@ button.set-row:disabled { opacity: 0.55; cursor: default; }
 .lock-page, .lock-page * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fp-pad, .fp-pad * { touch-action: none; -webkit-tap-highlight-color: transparent; }
 .fp-pad svg { pointer-events: none; }
+
+/* Bigger PIN buttons (Papa & Admin) */
+.lock-page .key { width: 78px; height: 78px; font-size: 28px; }
+.lock-page .key.del svg { width: 24px; height: 24px; }
+.lock-page .key.bio svg { width: 30px; height: 30px; }
+.lock-page .keypad { gap: 16px 22px; max-width: none; }
+.lock-page.is-admin .key { width: 74px; height: 74px; font-size: 27px; }
+.lock-page.is-admin .keypad { gap: 12px 20px; }
+@media (max-height: 760px) {
+  .lock-page .key { width: 68px; height: 68px; font-size: 25px; }
+  .lock-page .keypad { gap: 12px 18px; }
+  .lock-page.is-admin .key { width: 62px; height: 62px; font-size: 24px; }
+  .lock-page.is-admin .keypad { gap: 8px 16px; }
+}
+@media (max-height: 670px) {
+  .lock-page .key { width: 62px; height: 62px; font-size: 23px; }
+  .lock-page.is-admin .key { width: 56px; height: 56px; font-size: 22px; }
+  .lock-page .lock-avatar { width: 84px; height: 84px; }
+  .lock-page .lock-avatar .face-av { transform: scale(0.68); }
+  .lock-page.is-admin .fp-core { width: 54px; height: 54px; }
+  .lock-page.is-admin .fp-ring { width: 54px; height: 54px; margin-left: -27px; }
+}
