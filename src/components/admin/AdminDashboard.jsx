@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Bell, Settings as Gear, ArrowDownLeft, ArrowUpRight, House, FileText, Plus, ChevronRight,
-  TrendingDown, TrendingUp, Trophy, CalendarClock, Sparkles, AlertTriangle, PiggyBank, MessageCircle,
+  Bell, Settings as Gear, ArrowUpRight, Plus, ChevronRight,
+  TrendingDown, TrendingUp, Trophy, CalendarClock, Sparkles, AlertTriangle, MessageCircle,
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useLang } from '../../context/LanguageContext';
@@ -13,6 +13,7 @@ import { Money, EmptyState, Skeleton, CHART_TONES } from '../shared/ui';
 import { BarChart, Donut, ShareBars } from '../shared/charts';
 import { useChatUnread } from '../shared/useChatUnread';
 import { MoneyFX, FaceAvatar } from '../shared/fx';
+import { Toran, WalletArt, PiggyArt, BgOrbs } from '../shared/art';
 import {
   periodRange, previousRange, periodInsights, rangeSeries, recurringPayments, monthlySeries,
   toKey, inr, prettyDate, MONTHS_SHORT, MONTHS_SHORT_HI,
@@ -104,7 +105,9 @@ export default function AdminDashboard({ onTabChange }) {
     <>
       <div className="page">
         {/* ═══ COMMAND HEADER ═══ */}
+        <BgOrbs tone="cool" />
         <section className="cc-top">
+          <Toran className="cc-toran" />
           <div className="wrap">
             <div className="cc-row">
               <div className="cc-profile">
@@ -130,7 +133,7 @@ export default function AdminDashboard({ onTabChange }) {
                 const on = y === ym.y && m === ym.m;
                 return (
                   <button key={`${y}-${m}`} role="tab" aria-selected={on} className={`month-pill ${on ? 'on' : ''}`}
-                    ref={on ? (el) => el?.scrollIntoView({ inline: 'center', block: 'nearest' }) : undefined}
+                    ref={on ? (el) => { const b = el?.parentElement; if (b) b.scrollLeft = el.offsetLeft - (b.clientWidth - el.offsetWidth) / 2; } : undefined}
                     onClick={() => setYm({ y, m })}>
                     {mLabel(m, y)}
                   </button>
@@ -140,6 +143,7 @@ export default function AdminDashboard({ onTabChange }) {
 
             <div className="cc-balance glow reveal">
               <MoneyFX coins={5} />
+              <WalletArt className="cc-wallet" />
               <div className="cc-balance-label">{monthName} {t('balance')}</div>
               {loading ? <Skeleton h={50} w={220} r={12} style={{ marginTop: 8, background: 'rgba(255,255,255,.12)' }} />
                 : <Money value={balance} className={`cc-amount ${balance < 0 ? 'neg' : ''}`} />}
@@ -163,17 +167,17 @@ export default function AdminDashboard({ onTabChange }) {
           {/* ═══ QUICK ACTIONS ═══ */}
           <div className="cc-actions reveal">
             {[
-              ['credit', t('Received'), ArrowDownLeft, 'var(--income)', 'var(--income-bg)'],
-              ['debit', t('Expense'), ArrowUpRight, 'var(--expense)', 'var(--expense-bg)'],
-              ['fixed', t('Rent/Fee'), House, 'var(--fixed)', 'var(--fixed-bg)'],
-            ].map(([type, label, Icon, c, bg]) => (
-              <button key={type} className="cc-action" onClick={() => setDrawer({ type })}>
-                <span className="ico" style={{ background: bg, color: c }}><Icon size={21} /></span>
+              ['credit', t('Received'), '💰', 'act-in'],
+              ['debit', t('Expense'), '🧾', 'act-out'],
+              ['fixed', t('Rent/Fee'), '🏠', 'act-fix'],
+            ].map(([type, label, emo, cls], i) => (
+              <button key={type} className={`cc-action ${cls}`} style={{ '--k': i }} onClick={() => setDrawer({ type })}>
+                <span className="ico emo">{emo}</span>
                 <em>{label}</em>
               </button>
             ))}
-            <button className="cc-action" onClick={() => onTabChange('insights')}>
-              <span className="ico" style={{ background: 'var(--gold-soft)', color: 'var(--gold-deep)' }}><FileText size={21} /></span>
+            <button className="cc-action act-rep" style={{ '--k': 3 }} onClick={() => onTabChange('insights')}>
+              <span className="ico emo">📊</span>
               <em>{t('Report')}</em>
             </button>
           </div>
@@ -194,12 +198,13 @@ export default function AdminDashboard({ onTabChange }) {
 
               {/* Savings progress */}
               <div className="card save-card reveal" style={{ '--i': 1 }}>
+                <PiggyArt className="save-piggy" />
                 <Ring pct={savingsPct} color={savingsPct >= 0 ? 'var(--income)' : 'var(--expense)'}>
                   <b>{stats.received > 0 ? `${Math.round(savingsPct)}%` : '—'}</b>
                   <small>{t('saved')}</small>
                 </Ring>
                 <div className="save-copy">
-                  <h3><PiggyBank size={16} style={{ verticalAlign: -3, marginRight: 6, color: 'var(--gold-deep)' }} />{t('Savings progress')}</h3>
+                  <h3>{t('Savings progress')}</h3>
                   <p>{stats.received > 0
                     ? `${inr(Math.max(monthBalance, 0))} ${t('saved this month from')} ${inr(stats.received)}`
                     : t('No money received this month yet')}</p>

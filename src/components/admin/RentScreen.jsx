@@ -8,6 +8,7 @@ import AddEntryDrawer from './AddEntryDrawer';
 import ChatThread from '../shared/ChatThread';
 import { EmptyState, Stepper, Money, Skeleton } from '../shared/ui';
 import { useChatUnread } from '../shared/useChatUnread';
+import { HouseArt } from '../shared/art';
 import { toast } from '../shared/toast';
 import { recurringPayments, inr, prettyDate, MONTHS_SHORT, MONTHS_SHORT_HI } from '../../utils/finance';
 
@@ -54,6 +55,7 @@ export default function RentScreen({ isViewer }) {
               <p className="ph-kicker">{isViewer ? monthLabel : t('Fixed payments')}</p>
               <h1 className="ph-title">{isViewer ? t('Kiraya/Fees') : t('Rent & Fees')}</h1>
             </div>
+            <HouseArt className="ph-art" />
           </header>
 
           {!isViewer && (

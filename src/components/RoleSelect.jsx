@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { useBackHandler } from '../utils/backStack';
 import { Settings, ArrowRight, Globe, Lock } from 'lucide-react';
 import { useLang } from '../context/LanguageContext';
 import { LOCK_TIMEOUT } from '../context/AuthContext';
 import { Sparkles } from './shared/fx';
+import { Toran } from './shared/art';
 
 function BrandWalletIcon() {
   return (
@@ -145,6 +147,7 @@ const LOCK_MINUTES = Math.round(LOCK_TIMEOUT / 60000);
 export default function RoleSelect({ onSelectRole }) {
   const { lang, toggleLanguage, t } = useLang();
   const [showMenu, setShowMenu] = useState(false);
+  useBackHandler(showMenu, () => setShowMenu(false));
 
   const adminDesc = t('Manage entries, expenses & settings') === 'Manage entries, expenses & settings'
     ? 'Manage income, expenses, transactions and settings.'
@@ -155,6 +158,7 @@ export default function RoleSelect({ onSelectRole }) {
 
   return (
     <div className="login-shell" onClick={() => showMenu && setShowMenu(false)}>
+      <div className="petals" aria-hidden="true">{Array.from({ length: 10 }).map((_, i) => <i key={i} style={{ '--p': i }} />)}</div>
       <div className="login-bokeh" aria-hidden="true">{Array.from({ length: 14 }).map((_, i) => <i key={i} style={{ '--b': i }} />)}</div>
             <div className="login-settings-wrap corner" onClick={(e) => e.stopPropagation()}>
               <button
@@ -197,6 +201,7 @@ export default function RoleSelect({ onSelectRole }) {
           />
           <div className="login-photo-blend" />
           <Sparkles n={8} />
+          <Toran className="login-toran" />
 
           <div className="login-quote" aria-hidden="true">
             <div className="login-quote-text">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBackHandler } from '../../utils/backStack';
 import { X, Receipt, Pencil, Trash2, MessageCircle } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/export';
 import { CATEGORIES } from '../../context/DataContext';
@@ -8,6 +9,7 @@ import { CatIcon } from './ui';
 // onEdit / onDelete are only passed by Admin screens. The viewer never receives them.
 export default function ReceiptModal({ tx, onClose, onEdit, onDelete, onMessage, messageLabel }) {
   const { lang, t } = useLang();
+  useBackHandler(true, onClose);
   const [confirm, setConfirm] = useState(false);
   if (!tx) return null;
   const cat = CATEGORIES.find(c => c.id === tx.category) || CATEGORIES[CATEGORIES.length - 1];

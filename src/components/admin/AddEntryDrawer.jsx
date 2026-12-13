@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useBackHandler } from '../../utils/backStack';
 import { useData, CATEGORIES } from '../../context/DataContext';
 import { X, Camera, Trash2, ArrowUpRight, ArrowDownLeft, House } from 'lucide-react';
 import { translateToHindi } from '../../utils/translate';
@@ -8,6 +9,7 @@ const MAX_RECEIPT_SIZE = 500 * 1024; // 500KB
 
 export default function AddEntryDrawer({ onClose, editTx, defaultType }) {
   const { addTransaction, editTransaction } = useData();
+  useBackHandler(true, onClose);
   const [type, setType] = useState(editTx?.type || defaultType || 'debit');
   const [amount, setAmount] = useState(editTx?.amount?.toString() || '');
   const [category, setCategory] = useState(editTx?.category || 'food');

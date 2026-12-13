@@ -6,8 +6,10 @@ export default function MonthStrip({ months, value, onChange, lang = 'en', tone 
   const ref = useRef(null);
   const now = new Date();
   useEffect(() => {
-    const el = ref.current?.querySelector('.ms-pill.on');
-    el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    // Scroll only the strip itself (scrollIntoView could also shift the page sideways).
+    const box = ref.current;
+    const el = box?.querySelector('.ms-pill.on');
+    if (box && el) box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
   }, [value.y, value.m]);
   const names = lang === 'hi' ? MONTHS_SHORT_HI : MONTHS_SHORT;
   return (

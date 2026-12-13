@@ -1,3 +1,4 @@
+import { useBackHandler } from './utils/backStack';
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useData } from './context/DataContext';
@@ -113,6 +114,10 @@ export default function App() {
     const top = role === 'admin' && activeTab === 'dashboard' ? '#0d2f40' : '#06222e';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', top));
   }, [role, activeTab]);
+
+  // Phone Back: from any section go back to the dashboard; from the PIN screen back to role select.
+  useBackHandler(!!role && activeTab !== 'dashboard', () => setActiveTab('dashboard'));
+  useBackHandler(!role && !!pendingRole, () => setPendingRole(null));
 
   // Not logged in — show role select or lock screen
   if (!role) {

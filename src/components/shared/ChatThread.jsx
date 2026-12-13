@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useBackHandler } from '../../utils/backStack';
 import { ArrowLeft, Search, Send, Copy, Check, CheckCheck, X, Clock, Reply, ImagePlus, Camera } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useData } from '../../context/DataContext';
@@ -58,11 +59,36 @@ export default function ChatThread({ tx, role, onClose }) {
   const [viewer, setViewer] = useState(null);     // full-screen image
   const [burst, setBurst] = useState(null);       // index showing the heart animation
   const [drag, setDrag] = useState({ i: null, dx: 0 });
+  // Phone Back closes the top-most layer: photo viewer → photo send → menu → search → the chat itself.
+  useBackHandler(true, onClose);
+  useBackHandler(searchOn, () => { setSearchOn(false); setQ(''); });
+  useBackHandler(sheet !== null, () => setSheet(null));
+  useBackHandler(!!pending, () => setPending(null));
+  useBackHandler(!!viewer, () => setViewer(null));
   const fileRef = useRef(null);
   const camRef = useRef(null);
   const lastTap = useRef({ i: null, t: 0 });
   const dragStart = useRef(null);
   const rx = chatReactions?.[tx.id] || {};
+  const rootRef = useRef(null);
+
+  // Keyboard handling (like WhatsApp): the screen shrinks to the visible area above the keyboard,
+  // so the header stays fixed on top and only the messages scroll.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = rootRef.current;
+    if (!vv || !el) return undefined;
+    const fit = () => {
+      el.style.height = `${vv.height}px`;
+      el.style.transform = `translateY(${vv.offsetTop}px)`;
+      const body = bodyRef.current;
+      if (body && document.activeElement === taRef.current) body.scrollTop = body.scrollHeight;
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }, []);
   const bodyRef = useRef(null);
   const taRef = useRef(null);
   const pressTimer = useRef(null);
@@ -184,7 +210,7 @@ export default function ChatThread({ tx, role, onClose }) {
   let lastDay = '';
 
   return createPortal(
-    <div className="chat-screen" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="chat-screen" ref={rootRef} role="dialog" aria-modal="true" aria-label={title}>
       <header className="chat-head">
         <button className="back" onClick={onClose} aria-label={t('Back')}><ArrowLeft size={20} /></button>
         <CatIcon category={tx.category} type={tx.type} size={40} />

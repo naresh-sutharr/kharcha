@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useBackHandler } from '../../utils/backStack';
 import { Search, X, SlidersHorizontal, List, CalendarDays, Plus, ListFilter } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useLang } from '../../context/LanguageContext';
@@ -121,6 +122,7 @@ function AdminRecords() {
   const [editTx, setEditTx] = useState(null);
   const [drawer, setDrawer] = useState(false);
   const [chatTx, setChatTx] = useState(null);
+  useBackHandler(sheet, () => setSheet(false));
 
   const catLabel = (id) => (CATEGORIES.find(c => c.id === id) || { label: id }).label;
 

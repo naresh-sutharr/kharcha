@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { House, Lock, ArrowDownLeft, ArrowUpRight, ChevronRight, Smile, AlertTriangle, Meh, Hourglass, Wallet, ChevronLeft, TrendingUp, TrendingDown } from 'lucide-react';
+import { House, Lock, ChevronRight, Smile, AlertTriangle, Meh, Hourglass, Wallet, ChevronLeft, TrendingUp, TrendingDown } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useLang } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +9,7 @@ import QueryDesk from './QueryDesk';
 import { Money, EmptyState, Skeleton } from '../shared/ui';
 import { useChatUnread } from '../shared/useChatUnread';
 import { MoneyFX, Ring, Sparkles, FaceAvatar } from '../shared/fx';
+import { Toran, Mandala, BgOrbs } from '../shared/art';
 import { inr } from '../../utils/finance';
 import MonthStrip from '../shared/MonthStrip';
 import { useViewMonth, useMonthList, setViewMonth, shiftViewMonth } from '../../utils/viewMonth';
@@ -78,11 +79,13 @@ export default function ViewerDashboard({ onTabChange }) {
   return (
     <>
       <div className="page papa ghar">
+        <BgOrbs tone="warm" />
         {/* ── Photo hero (the family photo sits at the very top, under the status bar) ── */}
         <section className="papa-hero">
           <img className="papa-hero-img" src="/family-login-bg-720.webp" srcSet="/family-login-bg-720.webp 720w, /family-login-bg.webp 1199w"
             sizes="(min-width: 640px) 560px, 100vw" alt="" fetchPriority="high" decoding="async" />
           <span className="papa-hero-shade" />
+          <Toran className="hero-toran" />
           <Sparkles n={8} />
           <div className="papa-hero-bar wrap ghar-wrap">
             <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
@@ -97,6 +100,7 @@ export default function ViewerDashboard({ onTabChange }) {
         </section>
 
         <div className="wrap ghar-wrap papa-body">
+          <Mandala className="papa-mandala" />
           <MonthStrip months={months} value={ym} onChange={setViewMonth} lang={lang} ariaLabel={t('Month')} />
 
           {/* ── Baki: big amount on an animated gold-and-teal card (swipe ← → to change month) ── */}
@@ -134,13 +138,13 @@ export default function ViewerDashboard({ onTabChange }) {
           {/* Mila / Kharch / Kiraya */}
           <div className="ghar-tiles">
             {[
-              ['in', t('Mila'), stats.received, ArrowDownLeft],
-              ['out', t('Kharch'), stats.spent, ArrowUpRight],
-              ['fix', t('Kiraya/Fees'), stats.fixed, House],
-            ].map(([k, label, val, Icon], i) => (
+              ['in', t('Mila'), stats.received, '💰'],
+              ['out', t('Kharch'), stats.spent, '🛒'],
+              ['fix', t('Kiraya/Fees'), stats.fixed, '🏠'],
+            ].map(([k, label, val, emo], i) => (
               <button className={`ghar-tile tile-${k} reveal`} key={k} style={{ '--i': 3 + i }}
                 onClick={() => onTabChange(k === 'fix' ? 'fixed' : 'transactions')}>
-                <span className="ti"><Icon size={22} /></span>
+                <span className="ti emo">{emo}</span>
                 <small>{label}</small>
                 {loading ? <Skeleton h={22} w="80%" /> : <Money value={val} className="ghar-tile-val" />}
               </button>

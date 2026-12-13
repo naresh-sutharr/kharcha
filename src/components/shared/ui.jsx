@@ -43,23 +43,27 @@ export function Money({ value, className, sign = false, duration = 550 }) {
 
 // ── Category metadata (icon + tone) ─────────────────────────────
 export const CAT_META = {
-  food:    { Icon: Utensils,      tone: '#c47a2c' },
-  college: { Icon: GraduationCap, tone: '#3b5b8f' },
-  books:   { Icon: BookOpen,      tone: '#6b5aa6' },
-  rent:    { Icon: House,         tone: '#2f6f86' },
-  travel:  { Icon: Bus,           tone: '#2f7f6f' },
-  medical: { Icon: Pill,          tone: '#b04a5a' },
-  misc:    { Icon: Shapes,        tone: '#7a7f8c' },
-  credit:  { Icon: ArrowDownLeft, tone: '#1f7a55' },
+  food:    { Icon: Utensils,      tone: '#c47a2c', emoji: '🍛', bg: ['#fff1d6', '#ffd59a'] },
+  college: { Icon: GraduationCap, tone: '#3b5b8f', emoji: '🎓', bg: ['#e3ecff', '#b9ccf5'] },
+  books:   { Icon: BookOpen,      tone: '#6b5aa6', emoji: '📚', bg: ['#efe8ff', '#d3c4f5'] },
+  rent:    { Icon: House,         tone: '#2f6f86', emoji: '🏠', bg: ['#dff3f7', '#a9dbe6'] },
+  travel:  { Icon: Bus,           tone: '#2f7f6f', emoji: '🛵', bg: ['#dcf5ec', '#a6e2cb'] },
+  medical: { Icon: Pill,          tone: '#b04a5a', emoji: '💊', bg: ['#ffe4e8', '#f7b9c3'] },
+  misc:    { Icon: Shapes,        tone: '#7a7f8c', emoji: '🛍️', bg: ['#f3eefe', '#dcd0f7'] },
+  credit:  { Icon: ArrowDownLeft, tone: '#1f7a55', emoji: '💰', bg: ['#dff6e8', '#a8e3c1'] },
+  fixed:   { Icon: House,         tone: '#2f6f86', emoji: '🏡', bg: ['#e2eefb', '#b5cfee'] },
 };
 export const CHART_TONES = ['#0f4c5c', '#c9a24d', '#2f855a', '#b5654a', '#5b6fa8', '#8a6db3', '#7a8794'];
 
 export function CatIcon({ category, type, size = 40 }) {
-  const meta = type === 'credit' ? CAT_META.credit : (CAT_META[category] || CAT_META.misc);
-  const { Icon, tone } = meta;
+  const meta = type === 'credit' ? CAT_META.credit
+    : type === 'fixed' && (category === 'misc' || !CAT_META[category]) ? CAT_META.fixed
+    : (CAT_META[category] || CAT_META.misc);
+  // Colourful emoji badge (reads like a little picture), on a soft gradient tile.
   return (
-    <span className="cat-icon" style={{ width: size, height: size, color: tone, background: `${tone}14`, borderColor: `${tone}26` }}>
-      <Icon size={Math.round(size * 0.46)} strokeWidth={2} />
+    <span className="cat-icon emo" aria-hidden="true"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: `linear-gradient(145deg, ${meta.bg[0]}, ${meta.bg[1]})` }}>
+      <span>{meta.emoji}</span>
     </span>
   );
 }
