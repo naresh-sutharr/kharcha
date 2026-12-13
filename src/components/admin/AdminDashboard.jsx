@@ -12,6 +12,7 @@ import ChatThread from '../shared/ChatThread';
 import { Money, EmptyState, Skeleton, CHART_TONES } from '../shared/ui';
 import { BarChart, Donut, ShareBars } from '../shared/charts';
 import { useChatUnread } from '../shared/useChatUnread';
+import { MoneyFX, FaceAvatar } from '../shared/fx';
 import {
   periodRange, previousRange, periodInsights, rangeSeries, recurringPayments, monthlySeries,
   toKey, inr, prettyDate, MONTHS_SHORT, MONTHS_SHORT_HI,
@@ -107,7 +108,7 @@ export default function AdminDashboard({ onTabChange }) {
           <div className="wrap">
             <div className="cc-row">
               <div className="cc-profile">
-                <span className="cc-avatar" aria-hidden="true">HK</span>
+                <span className="cc-avatar photo" aria-hidden="true"><FaceAvatar who="son" size={44} /></span>
                 <div style={{ minWidth: 0 }}>
                   <div className="cc-hello">{greeting} 👋</div>
                   <div className="cc-name">{t('Command Center')}</div>
@@ -137,7 +138,8 @@ export default function AdminDashboard({ onTabChange }) {
               })}
             </div>
 
-            <div className="cc-balance">
+            <div className="cc-balance glow reveal">
+              <MoneyFX coins={5} />
               <div className="cc-balance-label">{monthName} {t('balance')}</div>
               {loading ? <Skeleton h={50} w={220} r={12} style={{ marginTop: 8, background: 'rgba(255,255,255,.12)' }} />
                 : <Money value={balance} className={`cc-amount ${balance < 0 ? 'neg' : ''}`} />}

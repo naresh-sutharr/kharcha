@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Settings, ArrowRight, Globe, Lock } from 'lucide-react';
 import { useLang } from '../context/LanguageContext';
 import { LOCK_TIMEOUT } from '../context/AuthContext';
+import { Sparkles } from './shared/fx';
 
 function BrandWalletIcon() {
   return (
@@ -154,6 +155,34 @@ export default function RoleSelect({ onSelectRole }) {
 
   return (
     <div className="login-shell" onClick={() => showMenu && setShowMenu(false)}>
+      <div className="login-bokeh" aria-hidden="true">{Array.from({ length: 14 }).map((_, i) => <i key={i} style={{ '--b': i }} />)}</div>
+            <div className="login-settings-wrap corner" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="login-settings-btn"
+                onClick={() => setShowMenu((s) => !s)}
+                aria-label="Preferences"
+                aria-expanded={showMenu}
+              >
+                <Settings size={18} />
+              </button>
+
+              {showMenu && (
+                <div className="login-menu">
+                  <button
+                    type="button"
+                    className="login-menu-item"
+                    onClick={() => { toggleLanguage(); setShowMenu(false); }}
+                  >
+                    <span><Globe size={14} color="#ecc97c" /> Language</span>
+                    <b>{lang === 'en' ? 'EN → हिं' : 'हिं → EN'}</b>
+                  </button>
+                  <div className="login-menu-note">
+                    <Lock size={11} color="#ecc97c" /> PIN Protected Session
+                  </div>
+                </div>
+              )}
+            </div>
       <div className="login-layout">
         {/* ══ PHOTOGRAPH (original father & son photo, optimised WebP) ══ */}
         <div className="login-visual">
@@ -167,6 +196,7 @@ export default function RoleSelect({ onSelectRole }) {
             decoding="async"
           />
           <div className="login-photo-blend" />
+          <Sparkles n={8} />
 
           <div className="login-quote" aria-hidden="true">
             <div className="login-quote-text">
@@ -194,39 +224,12 @@ export default function RoleSelect({ onSelectRole }) {
               </div>
             </div>
 
-            <div className="login-settings-wrap" onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                className="login-settings-btn"
-                onClick={() => setShowMenu((s) => !s)}
-                aria-label="Preferences"
-                aria-expanded={showMenu}
-              >
-                <Settings size={18} />
-              </button>
-
-              {showMenu && (
-                <div className="login-menu">
-                  <button
-                    type="button"
-                    className="login-menu-item"
-                    onClick={() => { toggleLanguage(); setShowMenu(false); }}
-                  >
-                    <span><Globe size={14} color="#ecc97c" /> Language</span>
-                    <b>{lang === 'en' ? 'EN → हिं' : 'हिं → EN'}</b>
-                  </button>
-                  <div className="login-menu-note">
-                    <Lock size={11} color="#ecc97c" /> PIN Protected Session
-                  </div>
-                </div>
-              )}
-            </div>
           </header>
 
           <div className="login-hero-copy">
             <h1 className="login-title">
-              Welcome to Your
-              <span className="login-gold-text">Family Ledger</span>
+              {'Welcome to Your'.split(' ').map((w, i) => <span key={w} className="lt-word" style={{ '--w': i }}>{w}&nbsp;</span>)}
+              <span className="login-gold-text lt-gold">Family Ledger</span>
             </h1>
             <div className="login-divider-row">
               <span className="login-divider-line" />

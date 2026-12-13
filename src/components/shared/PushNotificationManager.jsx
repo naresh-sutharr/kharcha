@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BellRing, X } from 'lucide-react';
 import { db } from '../../utils/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useLang } from '../../context/LanguageContext';
@@ -20,9 +21,18 @@ function urlB64ToUint8Array(base64String) {
   return outputArray;
 }
 
-export default function PushNotificationManager({ role }) {
+const DISMISS_KEY = 'hk-push-dismissed';
+const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const recentlyDismissed = () => {
+  try { return Date.now() - Number(localStorage.getItem(DISMISS_KEY) || 0) < 7 * 864e5; } catch { return false; }
+};
+
+/* Papa only. A small dismissible card above the bottom bar — never a strip at the top of the screen.
+   Hidden where push is not supported (e.g. iPhone Safari outside the installed app) or already blocked. */
+export default function PushNotificationManager({ role, visible = true }) {
   const { t } = useLang();
   const [subscribed, setSubscribed] = useState(false);
+  const [dismissed, setDismissed] = useState(recentlyDismissed);
 
   useEffect(() => {
     if (role !== 'viewer') return;
@@ -73,12 +83,19 @@ export default function PushNotificationManager({ role }) {
     }
   }
 
-  if (role !== 'viewer' || subscribed) return null;
+  if (role !== 'viewer' || subscribed || dismissed || !visible || !supported() || Notification.permission === 'denied') return null;
+
+  const later = () => {
+    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* ignore */ }
+    setDismissed(true);
+  };
 
   return (
-    <div className="push-banner no-print">
-      <span>{t('Turn on notifications for new entries & replies')}</span>
-      <button onClick={subscribe}>{t('Allow')}</button>
+    <div className="push-card no-print" role="dialog" aria-label={t('Turn on notifications for new entries & replies')}>
+      <span className="push-ic"><BellRing size={18} /></span>
+      <span className="push-txt">{t('Turn on notifications for new entries & replies')}</span>
+      <button className="push-allow" onClick={subscribe}>{t('Allow')}</button>
+      <button className="push-x" onClick={later} aria-label={t('Later')}><X size={16} /></button>
     </div>
   );
 }

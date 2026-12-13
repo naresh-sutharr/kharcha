@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc, arrayUnion, updateDoc, FieldPath, deleteField } from 'firebase/firestore';
 import { db } from '../utils/firebase';
 import { translateToHindi } from '../utils/translate';
 import { notifyExpense, notifyReceived } from '../utils/notify';
@@ -23,6 +23,7 @@ function generateId() {
 export function DataProvider({ children }) {
   const [transactions, setTransactions] = useState([]);
   const [queries, setQueries]           = useState({});
+  const [chatReactions, setChatReactions] = useState({}); // { txId: { msgTime: { admin?: '❤️', viewer?: '👍' } } }
   const [loading, setLoading]           = useState(true);
 
   // ─── Real-time Transactions listener ───────────────────────
@@ -43,8 +44,14 @@ export function DataProvider({ children }) {
   useEffect(() => {
     const unsub = onSnapshot(collection(db, 'queries'), (snapshot) => {
       const qs = {};
-      snapshot.docs.forEach(d => { qs[d.id] = d.data().thread || []; });
+      const rx = {};
+      snapshot.docs.forEach(d => {
+        const data = d.data();
+        qs[d.id] = data.thread || [];
+        if (data.reactions) rx[d.id] = data.reactions;
+      });
       setQueries(qs);
+      setChatReactions(rx);
     }, (err) => console.error('Queries listener error:', err));
     return unsub;
   }, []);
@@ -108,11 +115,19 @@ export function DataProvider({ children }) {
 
   // Atomic append: arrayUnion adds the message on the server side, so when Admin and
   // Papa send at the same moment neither message overwrites the other.
-  // Message shape is unchanged: { from, text, time }.
-  async function addQuery(txId, from, text) {
-    const msg = { from, text, time: new Date().toISOString() };
+  // Message: { from, text, time } plus optional additive fields { image (compressed JPEG data URL), replyTo: { time, from, text } }.
+  async function addQuery(txId, from, text, extra = {}) {
+    const msg = { from, text: text || '', time: new Date().toISOString() };
+    if (extra.image) msg.image = extra.image;
+    if (extra.replyTo) msg.replyTo = extra.replyTo;
     await setDoc(doc(db, 'queries', txId), { thread: arrayUnion(msg) }, { merge: true });
     return msg;
+  }
+
+  // Reaction on one message, stored beside the thread as queries/{txId}.reactions[msgTime][role].
+  // A single-field update: the thread array itself is never rewritten, so no message can be lost.
+  async function reactToMessage(txId, msgTime, role, emoji) {
+    await updateDoc(doc(db, 'queries', txId), new FieldPath('reactions', msgTime, role), emoji || deleteField());
   }
 
   function getMonthTransactions(year, month) {
@@ -148,7 +163,7 @@ export function DataProvider({ children }) {
   // ─── Never block — render immediately, data streams in ──────
   return (
     <DataContext.Provider value={{
-      transactions, queries, loading,
+      transactions, queries, chatReactions, loading, reactToMessage,
       addTransaction, editTransaction, deleteTransaction,
       addQuery, getMonthTransactions, getCarryOverBalance, getStats, clearAllData, CATEGORIES,
     }}>

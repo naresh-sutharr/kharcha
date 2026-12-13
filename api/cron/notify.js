@@ -35,6 +35,25 @@ export default async function handler(req, res) {
 
     const subscription = parseFirestoreValue(data.fields.pushSubscription);
 
+    // One-time "new version" announcement:
+    //   ?slot=morning → only on 14 Dec 2026 (runs ~7:30–8:30 AM IST)
+    //   day slot      → on 15 Dec 2026 (~3:30 PM IST); other days keep the usual daily message.
+    const istDate = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const slot = (req.query && req.query.slot) || 'day';
+    const UPDATE = {
+      title: '✨ New version of Hisab-Kitab is here!',
+      message: 'Fresh new look, month-wise hisab, photos & reactions in chat, and it now works offline. Tap to open and have a look.',
+    };
+    if (slot === 'morning') {
+      if (istDate !== '2026-12-14') return res.status(200).json({ skipped: true, reason: 'morning announcement only on 2026-12-14' });
+      await webpush.sendNotification(subscription, JSON.stringify(UPDATE));
+      return res.status(200).json({ success: true, sent: 'update-morning' });
+    }
+    if (istDate === '2026-12-15') {
+      await webpush.sendNotification(subscription, JSON.stringify(UPDATE));
+      return res.status(200).json({ success: true, sent: 'update-day' });
+    }
+
     // Professional, enterprise-grade messages for the CRON job
     const messages = [
       "Welcome to Naresh's Secure Ledger. Your dashboard is synced.",

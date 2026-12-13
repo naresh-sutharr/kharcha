@@ -12,6 +12,9 @@ import { useChatUnread } from './components/shared/useChatUnread';
 import { notifyPapaAppOpen } from './utils/notify';
 
 import PushNotificationManager from './components/shared/PushNotificationManager';
+import NetBanner from './components/shared/NetBanner';
+import WhatsNew from './components/shared/WhatsNew';
+import { setViewMonth } from './utils/viewMonth';
 
 // Dashboards load with the app; other screens are separate chunks, prefetched when idle.
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -69,9 +72,9 @@ function useIncomingMessages(role, convs, onOpen) {
     if (!fresh.length) return;
     const { m, tx } = fresh[fresh.length - 1];
     const who = me === 'admin' ? t('Papa') : t('Reply');
-    toast(`${who}: ${m.text}`, { type: 'message', sub: tx.note || '', onClick: onOpen });
+    toast(`${who}: ${m.text || '📷 Photo'}`, { type: 'message', sub: tx.note || '', onClick: onOpen });
     if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted' && navigator.serviceWorker) {
-      navigator.serviceWorker.ready.then(reg => reg.showNotification(`💬 ${who}`, { body: m.text, tag: `chat-${tx.id}`, icon: '/logo.jpeg' })).catch(() => {});
+      navigator.serviceWorker.ready.then(reg => reg.showNotification(`💬 ${who}`, { body: m.text || '📷 Photo', tag: `chat-${tx.id}`, icon: '/logo.jpeg' })).catch(() => {});
     }
   }, [convs, role, onOpen, t]);
 }
@@ -102,18 +105,27 @@ export default function App() {
     return () => cancel(id);
   }, [role]);
 
+  // Each login starts on the current month.
+  useEffect(() => { const d = new Date(); setViewMonth({ y: d.getFullYear(), m: d.getMonth() }); }, [role]);
+
+  // Match the phone's status-bar colour to the top of the current screen (no light strip above dark screens).
+  useEffect(() => {
+    const top = role === 'admin' && activeTab === 'dashboard' ? '#0d2f40' : '#06222e';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', top));
+  }, [role, activeTab]);
+
   // Not logged in — show role select or lock screen
   if (!role) {
-    if (!pendingRole) return <RoleSelect onSelectRole={r => { setPendingRole(r); setActiveTab('dashboard'); }} />;
+    if (!pendingRole) return <><NetBanner /><RoleSelect onSelectRole={r => { setPendingRole(r); setActiveTab('dashboard'); }} /></>;
     return (
-      <LockScreen
+      <><NetBanner /><LockScreen
         role={pendingRole}
         onSuccess={async (pin) => {
           const ok = pendingRole === 'admin' ? await loginAsAdmin(pin) : await loginAsViewer(pin);
           return ok;
         }}
         onBack={() => setPendingRole(null)}
-      />
+      /></>
     );
   }
 
@@ -139,13 +151,15 @@ export default function App() {
     <div className={`app-shell role-${role}`}>
       <BottomNav role={role} active={activeTab} onChange={setActiveTab} queryCount={unread.total} onLock={logout} />
       <main className="app-main">
-        <PushNotificationManager role={role} />
+        <PushNotificationManager role={role} visible={activeTab === 'dashboard'} />
         <Suspense fallback={<ScreenFallback />}>
-          <div className="screen" key={activeTab}>
+          <div className="screen" key={activeTab} data-tab={activeTab}>
             {renderScreen()}
           </div>
         </Suspense>
       </main>
+      <NetBanner />
+      <WhatsNew role={role} />
       <Toaster />
     </div>
   );

@@ -11,6 +11,8 @@ import { EmptyState, Segmented, Stepper, Skeleton } from '../shared/ui';
 import { useChatUnread } from '../shared/useChatUnread';
 import { toast } from '../shared/toast';
 import RentScreen from './RentScreen';
+import MonthStrip from '../shared/MonthStrip';
+import { useViewMonth, useMonthList, setViewMonth } from '../../utils/viewMonth';
 import { todayKey, toKey, addDays, inr, prettyDate, periodRange, sumStats } from '../../utils/finance';
 
 const DATE_PRESETS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['year', 'This year'], ['custom', 'Custom']];
@@ -27,9 +29,9 @@ function presetRange(p, custom) {
   return null;
 }
 
-/* ════════════════════ PAPA — HISAB (current month, entries only) ════════════════════ */
+/* ════════════════════ PAPA — HISAB (any month via the month strip, entries only — no totals) ════════════════════ */
 function PapaRecords() {
-  const { getMonthTransactions, queries, loading } = useData();
+  const { transactions, getMonthTransactions, queries, loading } = useData();
   const { t, lang } = useLang();
   const unread = useChatUnread('viewer');
   const [type, setType] = useState('all');
@@ -37,8 +39,9 @@ function PapaRecords() {
   const [day, setDay] = useState(null);
   const [selectedTx, setSelectedTx] = useState(null);
   const [askTx, setAskTx] = useState(null);
-  const now = new Date();
-  const monthTxs = getMonthTransactions(now.getFullYear(), now.getMonth()).filter(x => x.type !== 'fixed');
+  const ym = useViewMonth();
+  const months = useMonthList(transactions);
+  const monthTxs = getMonthTransactions(ym.y, ym.m).filter(x => x.type !== 'fixed');
   const list = monthTxs.filter(x => (type === 'all' || x.type === type) && (!day || x.date === day));
   const groups = groupByDay(list);
 
@@ -47,23 +50,25 @@ function PapaRecords() {
       <div className="wrap ghar-wrap">
         <header className="ph">
           <div>
-            <p className="ph-kicker">{now.toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' })}</p>
+            <p className="ph-kicker">{new Date(ym.y, ym.m, 1).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' })}</p>
             <h1 className="ph-title">{t('Hisab')}</h1>
           </div>
           <Segmented size="md" value={view} onChange={(v) => { setView(v); setDay(null); }} ariaLabel="View"
             options={[['list', <List key="l" size={16} />], ['cal', <CalendarDays key="c" size={16} />]]} />
         </header>
+        <MonthStrip months={months} value={ym} onChange={(v) => { setViewMonth(v); setDay(null); }} lang={lang} ariaLabel={t('Month')} />
+        <div style={{ marginTop: 10 }} />
         <Segmented size="lg" value={type} onChange={setType} ariaLabel="Type"
           options={[['all', t('All')], ['credit', t('Mila')], ['debit', t('Kharch')]]} />
         {view === 'cal' && (
           <div style={{ marginTop: 12 }}>
-            <CalendarView year={now.getFullYear()} month={now.getMonth()} txs={monthTxs.filter(x => type === 'all' || x.type === type)} selected={day} onSelect={setDay} showAmounts={false} />
+            <CalendarView year={ym.y} month={ym.m} txs={monthTxs.filter(x => type === 'all' || x.type === type)} selected={day} onSelect={setDay} showAmounts={false} />
           </div>
         )}
         {loading ? <Skeleton h={220} r={20} style={{ marginTop: 14 }} /> : groups.length === 0 ? (
           <div className="ghar-list" style={{ marginTop: 14 }}><EmptyState title={t('No entries')} /></div>
         ) : groups.map(([d, items], gi) => (
-          <div key={d} className="reveal" style={{ '--i': Math.min(gi, 6) }}>
+          <div key={`${ym.y}-${ym.m}-${d}`} className="reveal" style={{ '--i': Math.min(gi, 6) }}>
             <div className="day-head"><span>{dayTitle(d, lang, t)}</span></div>
             <div className="ghar-list">
               {items.map(tx => (

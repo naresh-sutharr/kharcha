@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { House, Lock, ArrowDownLeft, ArrowUpRight, ChevronRight, Smile, AlertTriangle, Meh, Hourglass } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { House, Lock, ArrowDownLeft, ArrowUpRight, ChevronRight, Smile, AlertTriangle, Meh, Hourglass, Wallet, ChevronLeft, TrendingUp, TrendingDown } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useLang } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -8,6 +8,10 @@ import ReceiptModal from '../shared/ReceiptModal';
 import QueryDesk from './QueryDesk';
 import { Money, EmptyState, Skeleton } from '../shared/ui';
 import { useChatUnread } from '../shared/useChatUnread';
+import { MoneyFX, Ring, Sparkles, FaceAvatar } from '../shared/fx';
+import { inr } from '../../utils/finance';
+import MonthStrip from '../shared/MonthStrip';
+import { useViewMonth, useMonthList, setViewMonth, shiftViewMonth } from '../../utils/viewMonth';
 
 /*
  * GHAR KA HISAB — Papa's home.
@@ -15,7 +19,7 @@ import { useChatUnread } from '../shared/useChatUnread';
  * Read-only: the only action is asking a question about an entry.
  */
 export default function ViewerDashboard({ onTabChange }) {
-  const { getMonthTransactions, getStats, getCarryOverBalance, queries, loading } = useData();
+  const { transactions, getMonthTransactions, getStats, getCarryOverBalance, queries, loading, CATEGORIES } = useData();
   const { logout } = useAuth();
   const { lang, toggleLanguage, t } = useLang();
   const unread = useChatUnread('viewer');
@@ -23,14 +27,42 @@ export default function ViewerDashboard({ onTabChange }) {
   const [askTx, setAskTx] = useState(null);
 
   const now = new Date();
-  const monthTxs = getMonthTransactions(now.getFullYear(), now.getMonth());
+  const ym = useViewMonth();
+  const months = useMonthList(transactions);
+  const isNow = ym.y === now.getFullYear() && ym.m === now.getMonth();
+  const touch = useRef(null);
+  const monthTxs = getMonthTransactions(ym.y, ym.m);
   const stats = getStats(monthTxs);
   // Same balance as the original app: last month's remainder + this month's received − spent.
-  const carry = getCarryOverBalance(now.getFullYear(), now.getMonth());
+  const carry = getCarryOverBalance(ym.y, ym.m);
   const baki = carry + stats.received - stats.spent;
   const available = stats.received + Math.max(carry, 0);
   const pct = available > 0 ? Math.min((stats.spent / available) * 100, 100) : (stats.spent > 0 ? 100 : 0);
-  const monthName = now.toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' });
+  const monthName = new Date(ym.y, ym.m, 1).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' });
+
+  // Where the money went (this month, normal kharch only) and comparison with the month before.
+  const cats = useMemo(() => {
+    const map = new Map();
+    for (const x of monthTxs) if (x.type === 'debit') map.set(x.category || 'misc', (map.get(x.category || 'misc') || 0) + x.amount);
+    const total = [...map.values()].reduce((a, b) => a + b, 0) || 1;
+    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([id, v]) => ({ id, v, pct: (v / total) * 100, c: CATEGORIES.find(c => c.id === id) || { label: id, emoji: '🗂️' } }));
+  }, [monthTxs, CATEGORIES]);
+  const prevSpent = useMemo(() => {
+    const d = new Date(ym.y, ym.m - 1, 1);
+    return getStats(getMonthTransactions(d.getFullYear(), d.getMonth())).spent;
+  }, [ym.y, ym.m, getStats, getMonthTransactions]);
+  const diffPct = prevSpent > 0 ? Math.round(((stats.spent - prevSpent) / prevSpent) * 100) : null;
+  const canNext = !isNow;
+  const canPrev = months.length && !(months[0].y === ym.y && months[0].m === ym.m);
+  const onTouchStart = (e) => { touch.current = e.touches[0].clientX; };
+  const onTouchEnd = (e) => {
+    if (touch.current == null) return;
+    const dx = e.changedTouches[0].clientX - touch.current;
+    touch.current = null;
+    if (dx > 60 && canPrev) shiftViewMonth(-1);
+    else if (dx < -60 && canNext) shiftViewMonth(1);
+  };
 
   let status = { cls: 'good', Icon: Smile, text: t('All good this month') };
   if (stats.received === 0 && stats.spent === 0) status = { cls: 'none', Icon: Hourglass, text: t('Nothing recorded yet this month') };
@@ -40,74 +72,102 @@ export default function ViewerDashboard({ onTabChange }) {
 
   const hour = now.getHours();
   const hello = hour < 12 ? t('Good morning, Papa') : hour < 17 ? t('Namaste, Papa') : t('Good evening, Papa');
-  const recent = monthTxs.slice(0, 6);
-  const barColor = pct > 85 ? 'linear-gradient(90deg,#d99a4e,#b4533b)' : pct > 60 ? 'linear-gradient(90deg,#e3c27a,#c98a2e)' : 'linear-gradient(90deg,#7cc4a0,#1f7a55)';
+  const recent = monthTxs.filter(x => x.type !== 'fixed').slice(0, 6);
 
   return (
     <>
       <div className="page papa ghar">
-        <div className="wrap ghar-wrap">
-          <header className="ghar-top">
-            <div className="ghar-brand">
-              <span className="house"><House size={20} /></span>
-              <div><b>{t('Ghar Ka Hisab')}</b><small>{monthName}</small></div>
+        {/* ── Photo hero (the family photo sits at the very top, under the status bar) ── */}
+        <section className="papa-hero">
+          <img className="papa-hero-img" src="/family-login-bg-720.webp" srcSet="/family-login-bg-720.webp 720w, /family-login-bg.webp 1199w"
+            sizes="(min-width: 640px) 560px, 100vw" alt="" fetchPriority="high" decoding="async" />
+          <span className="papa-hero-shade" />
+          <Sparkles n={8} />
+          <div className="papa-hero-bar wrap ghar-wrap">
+            <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+              <button className="glass-btn" onClick={toggleLanguage} aria-label={lang === 'en' ? 'हिंदी' : 'English'}>{lang === 'en' ? 'हिं' : 'EN'}</button>
+              <button className="glass-btn" onClick={logout} aria-label={t('Lock')}><Lock size={17} /></button>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="ghar-btn" onClick={toggleLanguage} aria-label={lang === 'en' ? 'हिंदी' : 'English'}>{lang === 'en' ? 'हिं' : 'EN'}</button>
-              <button className="ghar-btn" onClick={logout} aria-label={t('Lock')}><Lock size={17} /></button>
+          </div>
+          <div className="papa-hero-copy wrap ghar-wrap reveal">
+            <div className="papa-chip"><House size={14} /> {t('Ghar Ka Hisab')} · {monthName}</div>
+            <h1>{hello} <span className="wave">🙏</span></h1>
+          </div>
+        </section>
+
+        <div className="wrap ghar-wrap papa-body">
+          <MonthStrip months={months} value={ym} onChange={setViewMonth} lang={lang} ariaLabel={t('Month')} />
+
+          {/* ── Baki: big amount on an animated gold-and-teal card (swipe ← → to change month) ── */}
+          <section className="baki-card reveal" key={`${ym.y}-${ym.m}`} style={{ '--i': 1 }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <button className="baki-nav prev" disabled={!canPrev} onClick={() => shiftViewMonth(-1)} aria-label={t('Previous month')}><ChevronLeft size={18} /></button>
+            <button className="baki-nav next" disabled={!canNext} onClick={() => shiftViewMonth(1)} aria-label={t('Next month')}><ChevronRight size={18} /></button>
+            <MoneyFX coins={6} />
+            <div className="baki-main">
+              <div className="baki-left">
+                <div className="baki-label"><Wallet size={15} /> {t('Baki')}</div>
+                {loading ? <Skeleton h={50} w={170} r={12} style={{ marginTop: 10, background: 'rgba(255,255,255,.14)' }} />
+                  : <Money value={baki} className={`baki-amt ${baki < 0 ? 'neg' : ''}`} duration={900} />}
+                {!loading && carry !== 0 && <div className="baki-carry">{t('Last month')} {carry > 0 ? '+' : '−'}₹{Math.abs(carry).toLocaleString('en-IN')}</div>}
+              </div>
+              <Ring pct={loading ? 0 : pct} size={104} stroke={10} color={pct > 85 ? 'url(#ringHot)' : 'url(#ringGold)'}>
+                <b className="num-inline">{Math.round(pct)}%</b>
+                <small>{t('used')}</small>
+              </Ring>
             </div>
-          </header>
-
-          <div className="ghar-hello reveal"><h1>{hello} 🙏</h1></div>
-
-          {/* Baki medallion */}
-          <section className="reveal" style={{ '--i': 1, marginTop: 16, borderRadius: 30, padding: '22px 20px 20px', position: 'relative', overflow: 'hidden',
-            background: 'radial-gradient(260px 160px at 100% 0%, rgba(255,255,255,.55), transparent 70%), linear-gradient(150deg, #fff7e6 0%, #f6e3b4 55%, #e9c97f 100%)',
-            border: '1px solid rgba(201,162,77,.45)', boxShadow: '0 22px 46px rgba(156,118,41,.22)' }}>
-            <svg aria-hidden="true" width="180" height="180" viewBox="0 0 180 180" style={{ position: 'absolute', right: -50, bottom: -60, opacity: 0.25 }}>
-              {[30, 50, 70, 88].map(r => <circle key={r} cx="90" cy="90" r={r} fill="none" stroke="#9c7629" strokeWidth="1.2" />)}
-            </svg>
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#7a5a1d' }}>{t('Baki')}</div>
-            {loading ? <Skeleton h={52} w={200} r={12} style={{ marginTop: 10 }} />
-              : <Money value={baki} className={`ghar-baki ${baki < 0 ? 'neg' : ''}`} duration={500} />}
-            {!loading && carry !== 0 && <div style={{ fontSize: 14, fontWeight: 600, color: '#7a5a1d', marginTop: 4 }}>{t('Last month')} {carry > 0 ? '+' : '−'}₹{Math.abs(carry).toLocaleString('en-IN')}</div>}
-
-            <div style={{ marginTop: 18 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700, color: '#5c4415', marginBottom: 8 }}>
-                <span>{t('Kharch')}</span>
-                <span className="num-inline" style={{ fontFamily: 'var(--font-num)' }}>{Math.round(pct)}% {t('used')}</span>
-              </div>
-              <div style={{ height: 14, borderRadius: 999, background: 'rgba(11,29,44,.10)', overflow: 'hidden' }} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-                <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: barColor, transition: 'width .9s var(--ease-out)' }} />
-              </div>
+            <div className="baki-foot">
+              <span><i className="dot in" />{t('Mila')} <b>{inr(stats.received)}</b></span>
+              <span><i className="dot out" />{t('Kharch')} <b>{inr(stats.spent)}</b></span>
             </div>
           </section>
 
-          <div className={`ghar-status ${status.cls} reveal`} style={{ '--i': 2 }}>
-            <status.Icon size={18} /> {status.text}
+          <div className="ghar-status-row reveal" style={{ '--i': 2 }}>
+            <div className={`ghar-status ${status.cls}`}><status.Icon size={18} /> {status.text}</div>
+            {diffPct !== null && stats.spent > 0 && (
+              <div className={`ghar-status ${diffPct > 0 ? 'high' : 'good'}`}>
+                {diffPct > 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />} {Math.abs(diffPct)}% {diffPct > 0 ? t('more than last month') : t('less than last month')}
+              </div>
+            )}
           </div>
 
           {/* Mila / Kharch / Kiraya */}
           <div className="ghar-tiles">
             {[
-              [t('Mila'), stats.received, ArrowDownLeft, '#1f7a55', 'rgba(31,122,85,.12)'],
-              [t('Kharch'), stats.spent, ArrowUpRight, '#b4533b', 'rgba(180,83,59,.11)'],
-              [t('Kiraya/Fees'), stats.fixed, House, '#36678a', 'rgba(54,103,138,.12)'],
-            ].map(([label, val, Icon, c, bg], i) => (
-              <div className="ghar-tile reveal" key={label} style={{ '--i': 3 + i }}>
-                <span className="ti" style={{ background: bg, color: c }}><Icon size={22} /></span>
+              ['in', t('Mila'), stats.received, ArrowDownLeft],
+              ['out', t('Kharch'), stats.spent, ArrowUpRight],
+              ['fix', t('Kiraya/Fees'), stats.fixed, House],
+            ].map(([k, label, val, Icon], i) => (
+              <button className={`ghar-tile tile-${k} reveal`} key={k} style={{ '--i': 3 + i }}
+                onClick={() => onTabChange(k === 'fix' ? 'fixed' : 'transactions')}>
+                <span className="ti"><Icon size={22} /></span>
                 <small>{label}</small>
                 {loading ? <Skeleton h={22} w="80%" /> : <Money value={val} className="ghar-tile-val" />}
-              </div>
+              </button>
             ))}
           </div>
 
+          {/* Where the money went */}
+          {cats.length > 0 && (
+            <section className="cat-card reveal" style={{ '--i': 6 }}>
+              <div className="ghar-list-head" style={{ margin: '0 0 12px' }}><h2>{t('Kharch kahan hua')}</h2></div>
+              {cats.map(({ id, v, pct: p, c }, i) => (
+                <div className="cat-row" key={id} style={{ '--i': i }}>
+                  <span className="cat-emo">{c.emoji}</span>
+                  <div className="cat-mid">
+                    <div className="cat-top"><b>{t(c.label)}</b><span>{inr(v)}</span></div>
+                    <div className="cat-bar"><i className={`c${i}`} style={{ '--w': `${Math.max(p, 3)}%` }} /></div>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
           {/* Recent entries (individual only) */}
           <div className="ghar-list-head">
-            <h2>{t('Recent entries')}</h2>
+            <h2>{isNow ? t('Recent entries') : t('Entries')}</h2>
             <button className="link-btn" style={{ fontSize: 14 }} onClick={() => onTabChange('transactions')}>{t('See all')} <ChevronRight size={15} /></button>
           </div>
-          <div className="ghar-list reveal" style={{ '--i': 6 }}>
+          <div className="ghar-list stagger reveal" style={{ '--i': 6 }}>
             {loading ? (
               <div style={{ padding: 16, display: 'grid', gap: 14 }}>{[0, 1, 2].map(i => <Skeleton key={i} h={42} />)}</div>
             ) : recent.length === 0 ? (
@@ -116,6 +176,11 @@ export default function ViewerDashboard({ onTabChange }) {
               <TransactionCard key={tx.id} tx={tx} queries={queries[tx.id] || []} unreadCount={unread.byTx[tx.id] || 0}
                 onTap={setSelectedTx} onFlag={setAskTx} isViewer={true} />
             ))}
+          </div>
+
+          <div className="papa-foot">
+            <FaceAvatar who="son" size={34} />
+            <span>{t('Every rupee, shown honestly.')}</span>
           </div>
         </div>
       </div>

@@ -7,13 +7,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'icons/*.png'],
+      includeAssets: ['icons/*.png', 'logo.jpeg'],
       manifest: {
         name: 'Family Ledger — Hisab Kitab',
         short_name: 'Hisab Kitab',
         description: 'Transparent expense & allowance tracking between student and father',
-        theme_color: '#0b1d2c',
-        background_color: '#f4f1ea',
+        theme_color: '#06222e',
+        background_color: '#06222e',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -24,7 +24,10 @@ export default defineConfig({
       },
       workbox: {
         // Original login PNG is kept in /public but served via optimised WebP; don't precache 2 MB.
-        globIgnores: ['**/family-login-bg.png', '**/hero.png', '**/viewer-bg.png', '**/papa-hero.png'],
+        globIgnores: ['**/family-login-bg.png'],
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         importScripts: ['/custom-sw.js'],
         runtimeCaching: [
@@ -32,6 +35,11 @@ export default defineConfig({
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
             options: { cacheName: 'google-fonts-cache', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'google-fonts-files', expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
           },
         ],
       },

@@ -11,7 +11,7 @@ import { useChatUnread } from '../shared/useChatUnread';
 import { toast } from '../shared/toast';
 import { recurringPayments, inr, prettyDate, MONTHS_SHORT, MONTHS_SHORT_HI } from '../../utils/finance';
 
-/** Rent & fees ("fixed" entries). Admin: any month + history. Papa: current month entries only, no totals. */
+/** Rent & fees ("fixed" entries). Admin: any month + history. Papa: this month + every earlier month (read-only, no totals) — like the original app. */
 export default function RentScreen({ isViewer }) {
   const { transactions, queries, loading, getMonthTransactions, getStats, deleteTransaction, CATEGORIES } = useData();
   const { t, lang } = useLang();
@@ -35,7 +35,6 @@ export default function RentScreen({ isViewer }) {
 
   // Admin history by month (older months)
   const history = useMemo(() => {
-    if (isViewer) return [];
     const map = new Map();
     for (const x of transactions) {
       if (x.type !== 'fixed') continue;
@@ -44,7 +43,7 @@ export default function RentScreen({ isViewer }) {
       map.get(k).push(x);
     }
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [transactions, isViewer]);
+  }, [transactions]);
 
   return (
     <>
@@ -109,7 +108,7 @@ export default function RentScreen({ isViewer }) {
             ))}
           </div>
 
-          {!isViewer && history.filter(([k]) => k !== `${y}-${String(m + 1).padStart(2, '0')}`).length > 0 && (
+          {history.filter(([k]) => k !== `${y}-${String(m + 1).padStart(2, '0')}`).length > 0 && (
             <>
               <div className="section-header" style={{ marginTop: 22 }}><span className="section-title">{t('History')}</span></div>
               {history.filter(([k]) => k !== `${y}-${String(m + 1).padStart(2, '0')}`).map(([k, items]) => {
@@ -118,10 +117,11 @@ export default function RentScreen({ isViewer }) {
                   <div key={k}>
                     <div className="day-head">
                       <span>{new Date(hy, hm - 1).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' })}</span>
-                      <span>{inr(items.reduce((s, x) => s + x.amount, 0))}</span>
+                      {!isViewer && <span>{inr(items.reduce((s, x) => s + x.amount, 0))}</span>}
                     </div>
-                    <div className="day-card">
-                      {items.map(tx => <TransactionCard key={tx.id} tx={tx} queries={queries[tx.id] || []} unreadCount={unread.byTx[tx.id] || 0} onTap={setSelectedTx} isViewer={false} />)}
+                    <div className={isViewer ? 'ghar-list' : 'day-card'}>
+                      {items.map(tx => <TransactionCard key={tx.id} tx={tx} queries={queries[tx.id] || []} unreadCount={unread.byTx[tx.id] || 0}
+                        onTap={setSelectedTx} onFlag={isViewer ? setChatTx : undefined} isViewer={isViewer} />)}
                     </div>
                   </div>
                 );

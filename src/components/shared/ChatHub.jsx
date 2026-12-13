@@ -89,7 +89,7 @@ export default function ChatHub({ role }) {
                       <span className={`conv-time ${unread ? 'unread' : ''}`}>{shortTime(last?.time, lang)}</span>
                     </span>
                     <span className="conv-bottom">
-                      <span className={`conv-preview ${unread ? 'unread' : ''}`}>{prefix}{last?.text}</span>
+                      <span className={`conv-preview ${unread ? 'unread' : ''}`}>{prefix}{last?.text || (last?.image ? `📷 ${t('Photo')}` : '')}</span>
                       {unread > 0 ? <span className="unread-badge">{unread}</span>
                         : !isPapa && last?.from !== me ? <span className="status-chip due">{t('Reply')}</span> : null}
                     </span>

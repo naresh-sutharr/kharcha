@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3IEGtusP6MtVMSvA1e32BsFl_xG2sDOU",
@@ -12,4 +12,13 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+// Same project & collections. Data is also kept on the device (IndexedDB), so the app opens
+// with the last-synced data when there is no internet, and syncs again when it returns.
+function makeDb() {
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch {
+    return getFirestore(app); // e.g. private mode / no IndexedDB → normal in-memory cache
+  }
+}
+export const db = makeDb();

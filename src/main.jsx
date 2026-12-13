@@ -7,10 +7,19 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { LanguageProvider } from './context/LanguageContext.jsx';
 import { DataProvider } from './context/DataContext.jsx';
 
+// Installed app (PWA): look for a new version every time it is opened or brought back,
+// and switch to it straight away (reload), so Papa always sees the latest version.
 const updateSW = registerSW({
+  immediate: true,
   onNeedRefresh() {
-    // Force the app to update and reload automatically when a new version is detected
     updateSW(true);
+  },
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    window.addEventListener('online', check);
+    setInterval(check, 30 * 60 * 1000);
   },
   onOfflineReady() {},
 });
