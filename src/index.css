@@ -2515,3 +2515,8 @@ button.set-row:disabled { opacity: 0.55; cursor: default; }
   .lock-page.is-admin .key { width: 54px; height: 54px; font-size: 20px; }
   .lock-page.is-admin .keypad { gap: 9px; }
 }
+
+/* Fingerprint pad & PIN keys behave like hardware: no text selection, copy menu or long-press callout */
+.lock-page, .lock-page * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fp-pad, .fp-pad * { touch-action: none; -webkit-tap-highlight-color: transparent; }
+.fp-pad svg { pointer-events: none; }

@@ -186,7 +186,10 @@ export default function LockScreen({ role, onSuccess, onBiometric, onBack }) {
 
       {isAdmin && (
         <div className="fp-wrap">
-          <button className={`fp-pad ${decoy}`} onClick={runDecoy} disabled={done} aria-label={t('Fingerprint')}>
+          <button className={`fp-pad ${decoy}`} disabled={done} aria-label={t('Fingerprint')}
+            onPointerDown={(e) => { e.preventDefault(); runDecoy(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runDecoy(); } }}
+            onContextMenu={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()}>
             <span className="fp-ring" aria-hidden="true" />
             <span className="fp-core">
               <Fingerprint size={34} strokeWidth={1.5} />
