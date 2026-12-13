@@ -1,231 +1,333 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
+import {
+  Bell, Settings as Gear, ArrowDownLeft, ArrowUpRight, House, FileText, Plus, ChevronRight,
+  TrendingDown, TrendingUp, Trophy, CalendarClock, Sparkles, AlertTriangle, PiggyBank, MessageCircle,
+} from 'lucide-react';
 import { useData } from '../../context/DataContext';
-import { useAuth } from '../../context/AuthContext';
 import { useLang } from '../../context/LanguageContext';
 import AddEntryDrawer from './AddEntryDrawer';
 import ReceiptModal from '../shared/ReceiptModal';
 import TransactionCard from '../shared/TransactionCard';
-import { formatCurrency } from '../../utils/export';
-import { Bell, ChevronLeft, ChevronRight, Plus, ArrowDownLeft, ArrowUpRight, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import ChatThread from '../shared/ChatThread';
+import { Money, EmptyState, Skeleton, CHART_TONES } from '../shared/ui';
+import { BarChart, Donut, ShareBars } from '../shared/charts';
+import { useChatUnread } from '../shared/useChatUnread';
+import {
+  periodRange, previousRange, periodInsights, rangeSeries, recurringPayments, monthlySeries,
+  toKey, inr, prettyDate, MONTHS_SHORT, MONTHS_SHORT_HI,
+} from '../../utils/finance';
 
-function AnimatedNumber({ value }) {
-  const [display, setDisplay] = useState(0);
-  useEffect(() => {
-    let start = 0;
-    const duration = 600;
-    const step = (timestamp) => {
-      if (!start) start = timestamp;
-      const progress = Math.min((timestamp - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(Math.floor(eased * value));
-      if (progress < 1) requestAnimationFrame(step);
-      else setDisplay(value);
-    };
-    requestAnimationFrame(step);
-  }, [value]);
-  return <span>₹{display.toLocaleString('en-IN')}</span>;
+function Ring({ pct, size = 86, stroke = 9, color = 'var(--gold)', children }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, pct));
+  return (
+    <div className="ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="ring-track" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke={color} strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c - (p / 100) * c} className="ring-fill" />
+      </svg>
+      <div className="ring-center">{children}</div>
+    </div>
+  );
 }
 
 export default function AdminDashboard({ onTabChange }) {
-  const { transactions, queries, getMonthTransactions, getCarryOverBalance, getStats, CATEGORIES } = useData();
-  const { logout } = useAuth();
+  const { transactions, queries, loading, getMonthTransactions, getStats, getCarryOverBalance, deleteTransaction, CATEGORIES } = useData();
   const { t, lang } = useLang();
-  
+  const unread = useChatUnread('admin');
+
   const now = new Date();
-  const [viewYear, setViewYear]   = useState(now.getFullYear());
-  const [viewMonth, setViewMonth] = useState(now.getMonth());
-  const [filterCat, setFilterCat] = useState('all');
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selectedTx, setSelectedTx] = useState(null);
-  const [showDrawer, setShowDrawer] = useState(false);
-  const [drawerType, setDrawerType] = useState(null);
+  const [editTx, setEditTx] = useState(null);
+  const [drawer, setDrawer] = useState(null); // null | { type }
+  const [chatTx, setChatTx] = useState(null);
 
-  const carryOver = getCarryOverBalance(viewYear, viewMonth);
-  const monthTxs  = getMonthTransactions(viewYear, viewMonth).filter(t => t.type !== 'fixed');
-  const stats     = getStats(monthTxs);
+  // Month pills: last 12 months up to now
+  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+    return { y: d.getFullYear(), m: d.getMonth() };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
 
-  const totalAvailable = carryOver + stats.received;
-  const currentBalance = totalAvailable - stats.spent;
-  const prevMonthTxs = getMonthTransactions(viewYear === now.getFullYear() && viewMonth === 0 ? viewYear-1 : viewYear, viewMonth === 0 ? 11 : viewMonth-1);
-  const prevStats = getStats(prevMonthTxs);
-  const spentDiff = prevStats.spent > 0 ? (((stats.spent - prevStats.spent) / prevStats.spent) * 100).toFixed(0) : null;
+  // ── Current-month figures (existing getStats rules) ──
+  const monthTxs = getMonthTransactions(ym.y, ym.m);
+  const stats = getStats(monthTxs);
+  const monthBalance = stats.received - stats.spent;              // saved this month
+  const carry = getCarryOverBalance(ym.y, ym.m);                  // same as the original app
+  const balance = carry + monthBalance;                           // original "Remaining balance"
+  const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth();
+  const anchor = toKey(new Date(ym.y, ym.m, 1));
+  const range = periodRange('month', anchor);
+  const prevRange = previousRange('month', range);
 
-  const CATS     = [{ id:'all', label:'All', emoji:'📋' }, ...CATEGORIES];
-  const filtered = monthTxs.filter(t => filterCat === 'all' || t.category === filterCat);
-  const recent   = filtered.slice(0, 5);
+  const ins = useMemo(() => periodInsights(transactions, range, prevRange),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, range.from]);
+  const daily = useMemo(() => rangeSeries(transactions, range.from, range.to), [transactions, range.from, range.to]);
+  const reminders = useMemo(() => recurringPayments(transactions, ym.y, ym.m), [transactions, ym.y, ym.m]);
+  const usual = useMemo(() => {
+    const prev = monthlySeries(transactions, ym.y, ym.m - 1, 3).filter(b => b.spent > 0);
+    return prev.length ? prev.reduce((s, b) => s + b.spent, 0) / prev.length : 0;
+  }, [transactions, ym.y, ym.m]);
 
-  const monthLabel = new Date(viewYear, viewMonth).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' });
-  const pendingQ   = Object.values(queries).flat().filter(q => q.from === 'viewer').length;
+  const catLabel = (id) => t((CATEGORIES.find(c => c.id === id) || { label: id }).label);
+  const cats = ins.cats.map((c, i) => ({ ...c, label: catLabel(c.id), color: CHART_TONES[i % CHART_TONES.length] }));
+  const savingsPct = stats.received > 0 ? (monthBalance / stats.received) * 100 : 0;
+  const usualPct = usual > 0 ? (stats.spent / usual) * 100 : null;
+  const recent = monthTxs.slice(0, 6);
+  const todayIdx = isCurrent ? now.getDate() - 1 : undefined;
+  const mLabel = (m, y) => `${(lang === 'hi' ? MONTHS_SHORT_HI : MONTHS_SHORT)[m]}${y !== now.getFullYear() ? ` ’${String(y).slice(2)}` : ''}`;
+  const monthName = new Date(ym.y, ym.m).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long' });
 
-  const pctSpent  = totalAvailable > 0 ? Math.min((stats.spent / totalAvailable) * 100, 100) : 0;
-  const pctLeft   = 100 - pctSpent;
+  const hour = now.getHours();
+  const greeting = hour < 12 ? t('Good Morning') : hour < 17 ? t('Good Afternoon') : t('Good Evening');
+  const waiting = unread.convs.filter(c => c.last && c.last.from !== 'admin').length;
 
-  function prevMonth() { if (viewMonth===0){setViewMonth(11);setViewYear(y=>y-1);}else setViewMonth(m=>m-1); }
-  function nextMonth() { if (viewMonth===11){setViewMonth(0);setViewYear(y=>y+1);}else setViewMonth(m=>m+1); }
-
-  const greeting = now.getHours() < 12 ? t('Good Morning') : now.getHours() < 17 ? t('Good Afternoon') : t('Good Evening');
+  // Insight cards (only those backed by data)
+  const cards = [];
+  if (ins.spentChange !== null) {
+    const up = ins.spentChange > 0;
+    cards.push({ tone: up ? 'ins-rose' : 'ins-teal', Icon: up ? TrendingUp : TrendingDown,
+      title: `${t('Spending')} ${up ? t('up') : t('down')} ${Math.abs(ins.spentChange).toFixed(0)}%`,
+      text: `${inr(stats.spent)} ${t('vs')} ${inr(ins.prev.spent)} ${t('last month')}` });
+  }
+  if (cats[0]) cards.push({ tone: 'ins-gold', Icon: Trophy, title: `${cats[0].label}: ${Math.round(cats[0].share * 100)}% ${t('of spending')}`, text: `${inr(cats[0].amount)} ${t('this month')}` });
+  if (ins.projection) cards.push({ tone: 'ins-navy', Icon: Sparkles, title: `${t('At this pace')} ≈ ${inr(ins.projection)}`, text: `${t('Avg')} ${inr(ins.avgDaily)}/${t('day')} · ${ins.daysElapsed}/${ins.totalDays} ${t('days')}` });
+  if (ins.largest) cards.push({ tone: 'ins-ivory', Icon: ArrowUpRight, title: `${t('Biggest expense')}: ${inr(ins.largest.amount)}`, text: `${ins.largest.note || catLabel(ins.largest.category)} · ${prettyDate(ins.largest.date, lang, { day: 'numeric', month: 'short' })}` });
+  if (ins.unusual.length) cards.push({ tone: 'ins-rose', Icon: AlertTriangle, title: `${ins.unusual.length} ${t('larger than usual')}`, text: `${t('Above')} ${inr(ins.threshold)} · ${ins.unusual.map(u => inr(u.amount)).join(', ')}` });
 
   return (
     <>
       <div className="page">
-        {/* ═══ HERO STRIP ═══ */}
-        <div className="page-hero">
-          {/* Top bar */}
-          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20, position:'relative', zIndex:1 }}>
-            <div>
-              <p style={{ fontSize:12, color:'rgba(255,255,255,0.65)', fontWeight:500, marginBottom:2 }}>{greeting} 👋</p>
-              <h1 style={{ fontSize:20, fontWeight:800, color:'#fff', letterSpacing:'-0.4px', fontFamily:'var(--font-num)' }}>Hisab-Kitab</h1>
+        {/* ═══ COMMAND HEADER ═══ */}
+        <section className="cc-top">
+          <div className="wrap">
+            <div className="cc-row">
+              <div className="cc-profile">
+                <span className="cc-avatar" aria-hidden="true">HK</span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="cc-hello">{greeting} 👋</div>
+                  <div className="cc-name">{t('Command Center')}</div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="cc-iconbtn" onClick={() => onTabChange('queries')} aria-label={`${t('Chats')}: ${unread.total}`}>
+                  <Bell size={19} />
+                  {unread.total > 0 && <span className="badge">{unread.total}</span>}
+                </button>
+                <button className="cc-iconbtn hide-desktop" onClick={() => onTabChange('settings')} aria-label={t('Settings')}>
+                  <Gear size={19} />
+                </button>
+              </div>
             </div>
-            <div style={{ display:'flex', gap:8 }}>
-              {pendingQ > 0 && (
-                <button onClick={()=>onTabChange('queries')} className="btn-icon" style={{ background:'rgba(255,255,255,0.2)', border:'1px solid rgba(255,255,255,0.3)', color:'#fff', position:'relative' }}>
-                  <Bell size={17} />
-                  <span style={{ position:'absolute', top:-4, right:-4, width:17, height:17, borderRadius:'50%', background:'#ef4444', fontSize:9, fontWeight:800, display:'flex', alignItems:'center', justifyContent:'center', border:'2px solid white' }}>{pendingQ}</span>
+
+            <div className="month-strip" role="tablist" aria-label={t('Month')}>
+              {months.map(({ y, m }) => {
+                const on = y === ym.y && m === ym.m;
+                return (
+                  <button key={`${y}-${m}`} role="tab" aria-selected={on} className={`month-pill ${on ? 'on' : ''}`}
+                    ref={on ? (el) => el?.scrollIntoView({ inline: 'center', block: 'nearest' }) : undefined}
+                    onClick={() => setYm({ y, m })}>
+                    {mLabel(m, y)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="cc-balance">
+              <div className="cc-balance-label">{monthName} {t('balance')}</div>
+              {loading ? <Skeleton h={50} w={220} r={12} style={{ marginTop: 8, background: 'rgba(255,255,255,.12)' }} />
+                : <Money value={balance} className={`cc-amount ${balance < 0 ? 'neg' : ''}`} />}
+              {!loading && carry !== 0 && <div className="cc-carry">{t('Last month')} {carry > 0 ? '+' : '−'}{inr(Math.abs(carry))}</div>}
+              <div className="cc-split">
+                <div className="cc-split-bar" aria-hidden="true">
+                  <i style={{ flexGrow: Math.max(stats.spent, 0.0001), background: '#d07a62' }} />
+                  <i style={{ flexGrow: Math.max(balance, 0.0001), background: '#58b08a' }} />
+                </div>
+                <div className="cc-split-legend">
+                  <div><small><i style={{ background: '#58b08a' }} />{t('Received')}</small><b>{inr(stats.received)}</b></div>
+                  <div><small><i style={{ background: '#d07a62' }} />{t('Spent')}</small><b>{inr(stats.spent)}</b></div>
+                  <div><small><i style={{ background: '#7fa8c9' }} />{t('Rent & Fees')}</small><b>{inr(stats.fixed)}</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="wrap">
+          {/* ═══ QUICK ACTIONS ═══ */}
+          <div className="cc-actions reveal">
+            {[
+              ['credit', t('Received'), ArrowDownLeft, 'var(--income)', 'var(--income-bg)'],
+              ['debit', t('Expense'), ArrowUpRight, 'var(--expense)', 'var(--expense-bg)'],
+              ['fixed', t('Rent/Fee'), House, 'var(--fixed)', 'var(--fixed-bg)'],
+            ].map(([type, label, Icon, c, bg]) => (
+              <button key={type} className="cc-action" onClick={() => setDrawer({ type })}>
+                <span className="ico" style={{ background: bg, color: c }}><Icon size={21} /></span>
+                <em>{label}</em>
+              </button>
+            ))}
+            <button className="cc-action" onClick={() => onTabChange('insights')}>
+              <span className="ico" style={{ background: 'var(--gold-soft)', color: 'var(--gold-deep)' }}><FileText size={21} /></span>
+              <em>{t('Report')}</em>
+            </button>
+          </div>
+
+          <div className="dash-grid" style={{ marginTop: 16 }}>
+            <div className="stack">
+              {/* Unread / waiting chats */}
+              {(unread.total > 0 || waiting > 0) && (
+                <button className="alert-strip reveal" onClick={() => onTabChange('queries')}>
+                  <span className="a-ico"><MessageCircle size={18} /></span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b>{unread.total > 0 ? `${unread.total} ${t('new message(s) from Papa')}` : `${waiting} ${t('chat(s) need your reply')}`}</b>
+                    <small>{t('Tap to open chats')}</small>
+                  </span>
+                  <ChevronRight size={18} color="var(--t3)" />
                 </button>
               )}
-              <button onClick={logout} className="btn-icon" style={{ background:'rgba(255,255,255,0.15)', border:'1px solid rgba(255,255,255,0.25)', color:'#fff', fontSize:12, padding:'8px 14px', borderRadius:10, fontFamily:'var(--font)', fontWeight:600 }}>
-                {t('Lock')}
-              </button>
-            </div>
-          </div>
 
-          {/* Balance Hero Card */}
-          <div className="page-hero-card" style={{ position:'relative', zIndex:1 }}>
-            <p style={{ fontSize:11, fontWeight:600, color:'rgba(255,255,255,0.65)', textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:6 }}>Remaining Balance</p>
-            <div style={{ fontSize:38, fontWeight:800, color:'#fff', fontFamily:'var(--font-num)', letterSpacing:'-1px', lineHeight:1 }}>
-              <AnimatedNumber value={currentBalance} />
-            </div>
-
-            {/* Progress bar */}
-            <div style={{ marginTop:14, marginBottom:10 }}>
-              <div style={{ width:'100%', height:5, background:'rgba(255,255,255,0.2)', borderRadius:999, overflow:'hidden' }}>
-                <div style={{ height:'100%', width:`${pctLeft}%`, background:'rgba(255,255,255,0.85)', borderRadius:999, transition:'width 0.8s var(--ease)' }} />
-              </div>
-            </div>
-
-            {/* Quick stats row */}
-            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-              <div className="stat-pill"><ArrowDownLeft size={11}/> Rcvd ₹{stats.received.toLocaleString('en-IN')}</div>
-              {carryOver > 0 && <div className="stat-pill">👛 Last Month ₹{carryOver.toLocaleString('en-IN')}</div>}
-              <div className="stat-pill"><ArrowUpRight size={11}/> Spent ₹{stats.spent.toLocaleString('en-IN')}</div>
-              {stats.fixed > 0 && <div className="stat-pill" style={{ background:'rgba(2,132,199,0.3)', borderColor:'rgba(2,132,199,0.4)' }}>🏠 Fixed ₹{stats.fixed.toLocaleString('en-IN')}</div>}
-              {spentDiff !== null && (
-                <div className="stat-pill" style={{ background: Number(spentDiff)>0 ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)' }}>
-                  {Number(spentDiff)>0 ? '↑' : '↓'} {Math.abs(spentDiff)}% vs last month
+              {/* Savings progress */}
+              <div className="card save-card reveal" style={{ '--i': 1 }}>
+                <Ring pct={savingsPct} color={savingsPct >= 0 ? 'var(--income)' : 'var(--expense)'}>
+                  <b>{stats.received > 0 ? `${Math.round(savingsPct)}%` : '—'}</b>
+                  <small>{t('saved')}</small>
+                </Ring>
+                <div className="save-copy">
+                  <h3><PiggyBank size={16} style={{ verticalAlign: -3, marginRight: 6, color: 'var(--gold-deep)' }} />{t('Savings progress')}</h3>
+                  <p>{stats.received > 0
+                    ? `${inr(Math.max(monthBalance, 0))} ${t('saved this month from')} ${inr(stats.received)}`
+                    : t('No money received this month yet')}</p>
+                  {usualPct !== null && (
+                    <span className="pace" style={{ background: usualPct > 100 ? 'var(--expense-bg)' : 'var(--income-bg)', color: usualPct > 100 ? 'var(--expense)' : 'var(--income)' }}>
+                      {usualPct > 100 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+                      {Math.round(usualPct)}% {t('of a usual month')} ({inr(usual)})
+                    </span>
+                  )}
                 </div>
+              </div>
+
+              {/* Daily spending */}
+              <div className="card card-pad reveal" style={{ '--i': 2 }}>
+                <div className="card-head">
+                  <div>
+                    <div className="card-title">{t('Daily spending')}</div>
+                    <div className="card-sub">{monthName} · {t('tap a bar for details')}</div>
+                  </div>
+                </div>
+                {loading ? <Skeleton h={190} r={14} /> : (
+                  <BarChart height={190} highlight={todayIdx}
+                    data={daily.map(d => ({ ...d, tipLabel: prettyDate(d.from, lang, { day: 'numeric', month: 'short' }) }))}
+                    series={[{ key: 'spent', label: t('Spent'), color: '#0f4c5c' }, { key: 'received', label: t('Received'), color: '#c9a24d' }]} />
+                )}
+              </div>
+
+              {/* Insights carousel */}
+              {cards.length > 0 && (
+                <section className="reveal" style={{ '--i': 3 }}>
+                  <div className="section-header">
+                    <span className="section-title">{t('Monthly insights')}</span>
+                    <button className="link-btn" onClick={() => onTabChange('insights')}>{t('More')} <ChevronRight size={14} /></button>
+                  </div>
+                  <div className="ins-scroll">
+                    {cards.map((c, i) => (
+                      <article key={i} className={`ins-card ${c.tone}`}>
+                        <span className="ins-ico"><c.Icon size={18} /></span>
+                        <b>{c.title}</b>
+                        <p>{c.text}</p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
               )}
             </div>
-          </div>
-        </div>
 
-        {/* ═══ QUICK ACTIONS ═══ */}
-        <div style={{ padding:'0 16px', marginTop:16, marginBottom:16 }}>
-          <div style={{ display:'flex', gap:10 }}>
-            <button className="qa-btn" onClick={()=>{ setDrawerType('credit'); setShowDrawer(true); }}>
-              <div className="qa-icon" style={{ background:'rgba(5,150,105,0.1)' }}>💰</div>
-              <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>{t("Received")}</span>
-              <span style={{ fontSize:10, color:'var(--t3)', fontWeight:500 }}>{t("from Papa")}</span>
-            </button>
-            <button className="qa-btn" onClick={()=>{ setDrawerType('debit'); setShowDrawer(true); }}>
-              <div className="qa-icon" style={{ background:'rgba(225,29,72,0.08)' }}>💸</div>
-              <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>{t("Expense")}</span>
-              <span style={{ fontSize:10, color:'var(--t3)', fontWeight:500 }}>{t("add spending")}</span>
-            </button>
-            <button className="qa-btn" onClick={()=>onTabChange('transactions')}>
-              <div className="qa-icon" style={{ background:'rgba(124,58,237,0.08)' }}>📋</div>
-              <span style={{ fontSize:12, fontWeight:700, color:'var(--t1)' }}>{t("Records")}</span>
-              <span style={{ fontSize:10, color:'var(--t3)', fontWeight:500 }}>{t("all entries")}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="page-inner">
-          {/* ═══ PAPA ALERT ═══ */}
-          {pendingQ > 0 && (
-            <button onClick={()=>onTabChange('queries')} style={{
-              display:'flex', alignItems:'center', gap:12, width:'100%',
-              padding:'13px 16px', marginBottom:16, borderRadius:'var(--r)',
-              background:'rgba(239,68,68,0.07)', border:'1.5px solid rgba(239,68,68,0.2)',
-              cursor:'pointer', textAlign:'left',
-            }}>
-              <span style={{ fontSize:22 }}>🔔</span>
-              <div>
-                <div style={{ fontWeight:700, fontSize:13.5, color:'var(--rose)' }}>{pendingQ} {t(pendingQ>1?'questions from Papa':'question from Papa')}</div>
-                <div style={{ fontSize:11, color:'var(--t3)', marginTop:1 }}>{t("Tap to view & reply →")}</div>
+            <div className="stack">
+              {/* Categories */}
+              <div className="card card-pad reveal" style={{ '--i': 2 }}>
+                <div className="card-head">
+                  <div>
+                    <div className="card-title">{t('Where the money went')}</div>
+                    <div className="card-sub">{t('Expenses by category')}</div>
+                  </div>
+                </div>
+                {cats.length === 0 ? <EmptyState title={t('No expenses this month')} /> : (
+                  <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <Donut items={cats} size={150} thickness={20} centerLabel={t('Spent')} centerValue={inr(stats.spent)} />
+                    <div style={{ flex: '1 1 180px', minWidth: 0 }}><ShareBars items={cats} max={5} /></div>
+                  </div>
+                )}
               </div>
-            </button>
-          )}
 
-          {/* ═══ HEALTH BAR ═══ */}
-          <div className="card" style={{ padding:'15px 18px', marginBottom:16 }}>
-            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
-              <span style={{ fontSize:13, fontWeight:700, color:'var(--t1)' }}>{t("Spending Health")}</span>
-              <span style={{ fontSize:11, fontWeight:700,
-                color: pctSpent>85?'var(--rose)': pctSpent>60?'var(--amber)':'var(--emerald)',
-                background: pctSpent>85?'var(--rose-bg)': pctSpent>60?'var(--amber-bg)':'var(--emerald-bg)',
-                padding:'3px 10px', borderRadius:999,
-                border: `1px solid ${pctSpent>85?'var(--rose-bdr)':pctSpent>60?'var(--amber-bdr)':'var(--emerald-bdr)'}`,
-              }}>
-                {pctSpent>85?t('⚠ Over Budget'):pctSpent>60?t('↑ High'):t('✓ On Track')}
-              </span>
-            </div>
-            <div className="health-bar-track">
-              <div className="health-bar-fill" style={{ width:`${pctSpent}%`,
-                background:`linear-gradient(90deg, var(--emerald), ${pctSpent>85?'var(--rose)':pctSpent>60?'var(--amber)':'var(--emerald-2)'})`,
-              }} />
-            </div>
-            <div style={{ display:'flex', justifyContent:'space-between', marginTop:7 }}>
-              <span style={{ fontSize:10.5, color:'var(--t3)' }}>₹0</span>
-              <span style={{ fontSize:11, color:'var(--t3)', fontWeight:600 }}>{pctSpent.toFixed(0)}% {t('used')} (₹{totalAvailable.toLocaleString('en-IN')})</span>
-              <span style={{ fontSize:10.5, color:'var(--t3)' }}>{t("Budget")}</span>
-            </div>
-          </div>
-
-          {/* ═══ MONTH NAVIGATOR ═══ */}
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14, padding:'10px 14px', borderRadius:'var(--r)', background:'var(--surface)', border:'1px solid var(--border)', boxShadow:'var(--shadow-sm)' }}>
-            <button className="btn-icon" onClick={prevMonth} style={{ padding:6, boxShadow:'none' }}><ChevronLeft size={16}/></button>
-            <span style={{ fontWeight:700, fontSize:14, color:'var(--t1)', letterSpacing:'-0.2px' }}>{monthLabel}</span>
-            <button className="btn-icon" onClick={nextMonth} style={{ padding:6, boxShadow:'none' }} disabled={viewYear===now.getFullYear()&&viewMonth===now.getMonth()}><ChevronRight size={16}/></button>
-          </div>
-
-          {/* ═══ CATEGORY FILTER ═══ */}
-          <div className="chip-row" style={{ marginBottom:14 }}>
-            {CATS.map(c=>(
-              <button key={c.id} className={`chip ${filterCat===c.id?'active':''}`} onClick={()=>setFilterCat(c.id)}>
-                {c.emoji} {t(c.label)}
-              </button>
-            ))}
-          </div>
-
-          {/* ═══ TRANSACTION LIST ═══ */}
-          <div className="section-header">
-            <span className="section-title">{t("Transactions")}</span>
-            <span style={{ fontSize:11, color:'var(--t3)', fontWeight:600, background:'var(--violet-light)', padding:'3px 10px', borderRadius:999, color:'var(--violet)' }}>{filtered.length} {t("entries")}</span>
-          </div>
-
-          <div className="card" style={{ overflow:'hidden' }}>
-            {filtered.length === 0 ? (
-              <div style={{ padding:'48px 20px', textAlign:'center' }}>
-                <div style={{ fontSize:42, marginBottom:10 }}>📭</div>
-                <p style={{ fontWeight:700, fontSize:15, color:'var(--t1)' }}>{t("No entries yet")}</p>
-                <p style={{ fontSize:13, color:'var(--t3)', marginTop:4 }}>{t("Use the quick actions above to add one")}</p>
+              {/* Upcoming reminders */}
+              <div className="card card-pad reveal" style={{ '--i': 3 }}>
+                <div className="card-head">
+                  <div>
+                    <div className="card-title"><CalendarClock size={16} style={{ verticalAlign: -3, marginRight: 6, color: 'var(--fixed)' }} />{t('Payment reminders')}</div>
+                    <div className="card-sub">{t('Found from your repeating rent & fees')}</div>
+                  </div>
+                  <button className="link-btn" onClick={() => onTabChange('fixed')}>{t('Rent')} <ChevronRight size={14} /></button>
+                </div>
+                {reminders.length === 0 ? (
+                  <p style={{ fontSize: 13, color: 'var(--t3)' }}>{t('No repeating payments found yet.')}</p>
+                ) : (
+                  <div className="rem-list">
+                    {reminders.map(r => (
+                      <div className="rem" key={r.amount}>
+                        <span className="rem-date"><b>{r.day}</b><small>{(lang === 'hi' ? MONTHS_SHORT_HI : MONTHS_SHORT)[ym.m]}</small></span>
+                        <div className="rem-info">
+                          <div className="rem-title">{catLabel(r.category)} · {inr(r.amount)}</div>
+                          <div className="rem-sub">{r.status === 'paid'
+                            ? `${t('Paid on')} ${prettyDate(r.paidTx.date, lang, { day: 'numeric', month: 'short' })}`
+                            : `${t('Usually paid around the')} ${r.day}`}</div>
+                        </div>
+                        <span className={`status-chip ${r.status}`}>{t(r.status === 'paid' ? 'Paid' : r.status === 'late' ? 'Overdue' : 'Due')}</span>
+                        {r.status !== 'paid' && (
+                          <button className="btn btn-sm btn-ghost" onClick={() => setDrawer({ type: 'fixed' })} aria-label={t('Record payment')}><Plus size={14} /></button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            ) : filtered.map((tx,i)=>(
-              <React.Fragment key={tx.id}>
-                <TransactionCard tx={tx} queries={queries[tx.id]||[]} onTap={setSelectedTx} isViewer={false}/>
-                {i<filtered.length-1 && <div style={{ height:1, background:'var(--border)', margin:'0 16px' }}/>}
-              </React.Fragment>
-            ))}
+
+              {/* Recent */}
+              <div className="reveal" style={{ '--i': 4 }}>
+                <div className="section-header">
+                  <span className="section-title">{t('Recent entries')}</span>
+                  <button className="link-btn" onClick={() => onTabChange('transactions')}>{t('See all')} <ChevronRight size={14} /></button>
+                </div>
+                <div className="card tx-list">
+                  {loading ? (
+                    <div className="card-pad" style={{ display: 'grid', gap: 14 }}>{[0, 1, 2].map(i => <Skeleton key={i} h={40} />)}</div>
+                  ) : recent.length === 0 ? (
+                    <EmptyState title={t('No entries this month')} text={t('Use the quick actions above to add one')} />
+                  ) : recent.map(tx => (
+                    <TransactionCard key={tx.id} tx={tx} queries={queries[tx.id] || []} unreadCount={unread.byTx[tx.id] || 0} onTap={setSelectedTx} isViewer={false} />
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* FAB */}
-      <button className="fab" onClick={()=>{setDrawerType(null);setShowDrawer(true);}} aria-label="Add">
-        <Plus size={24}/>
-      </button>
+      <button className="fab" onClick={() => setDrawer({ type: null })} aria-label={t('Add entry')}><Plus size={26} /></button>
 
-      {selectedTx && <ReceiptModal tx={selectedTx} onClose={()=>setSelectedTx(null)}/>}
-      {showDrawer  && <AddEntryDrawer onClose={()=>{setShowDrawer(false);setDrawerType(null);}} defaultType={drawerType}/>}
+      {selectedTx && (
+        <ReceiptModal tx={selectedTx} onClose={() => setSelectedTx(null)}
+          onEdit={(tx) => { setEditTx(tx); setDrawer({ type: tx.type }); }}
+          onDelete={(tx) => deleteTransaction(tx.id)}
+          onMessage={(tx) => setChatTx(tx)} messageLabel={t('Message Papa')} />
+      )}
+      {drawer && (
+        <AddEntryDrawer editTx={editTx} defaultType={drawer.type}
+          onClose={() => { setDrawer(null); setEditTx(null); }} />
+      )}
+      {chatTx && <ChatThread tx={chatTx} role="admin" onClose={() => setChatTx(null)} />}
     </>
   );
 }

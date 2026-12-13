@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../utils/firebase';
 import { translateToHindi } from '../utils/translate';
 import { notifyExpense, notifyReceived } from '../utils/notify';
@@ -106,10 +106,13 @@ export function DataProvider({ children }) {
     await deleteDoc(doc(db, 'queries', id));
   }
 
+  // Atomic append: arrayUnion adds the message on the server side, so when Admin and
+  // Papa send at the same moment neither message overwrites the other.
+  // Message shape is unchanged: { from, text, time }.
   async function addQuery(txId, from, text) {
-    const thread    = queries[txId] || [];
-    const newThread = [...thread, { from, text, time: new Date().toISOString() }];
-    await setDoc(doc(db, 'queries', txId), { thread: newThread });
+    const msg = { from, text, time: new Date().toISOString() };
+    await setDoc(doc(db, 'queries', txId), { thread: arrayUnion(msg) }, { merge: true });
+    return msg;
   }
 
   function getMonthTransactions(year, month) {
@@ -145,7 +148,7 @@ export function DataProvider({ children }) {
   // ─── Never block — render immediately, data streams in ──────
   return (
     <DataContext.Provider value={{
-      transactions, queries,
+      transactions, queries, loading,
       addTransaction, editTransaction, deleteTransaction,
       addQuery, getMonthTransactions, getCarryOverBalance, getStats, clearAllData, CATEGORIES,
     }}>

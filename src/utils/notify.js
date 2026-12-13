@@ -65,3 +65,23 @@ export function notifyPapaAppOpen() {
 }
 
 export { NTFY_ADMIN_TOPIC };
+
+// Chat: tell the other person a new message arrived (existing channels only —
+// Papa via his saved web-push subscription, Admin via the ntfy topic).
+export function notifyChatMessage(from, text, about) {
+  const body = (text || '').length > 120 ? `${text.slice(0, 117)}…` : (text || '');
+  if (from === 'admin') {
+    return sendNativePush('💬 New reply', about ? `${about}: ${body}` : body, 'speech_balloon');
+  }
+  return fetch('https://ntfy.sh/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      topic: NTFY_ADMIN_TOPIC,
+      title: '💬 Papa sent a message',
+      message: about ? `${about}: ${body}` : body,
+      tags: ['speech_balloon'],
+      priority: 4,
+    }),
+  }).catch(() => {});
+}

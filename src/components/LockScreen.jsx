@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Delete } from 'lucide-react';
+import { Delete, ShieldCheck, Eye, ArrowLeft } from 'lucide-react';
 import { useLang } from '../context/LanguageContext';
 
 export default function LockScreen({ role, onSuccess, onBack }) {
@@ -32,44 +32,43 @@ export default function LockScreen({ role, onSuccess, onBack }) {
 
   const keys = ['1','2','3','4','5','6','7','8','9','','0','del'];
   const isAdmin = role === 'admin';
-  const grad = isAdmin
-    ? 'linear-gradient(135deg,#7c3aed,#a855f7)'
-    : 'linear-gradient(135deg,#059669,#34d399)';
-  const glow = isAdmin ? 'rgba(124,58,237,0.3)' : 'rgba(5,150,105,0.25)';
+  const badgeBg = isAdmin
+    ? 'linear-gradient(145deg, #0d505b, #041b25)'
+    : 'linear-gradient(145deg, #fdf8ec, #edd9b0)';
+  const badgeBorder = isAdmin
+    ? '1.5px solid rgba(235, 198, 118, 0.7)'
+    : '1.5px solid rgba(255, 255, 255, 0.85)';
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 28,
-      background: 'var(--mesh)',
-      gap: 32,
-      overflow: 'hidden',
-    }}>
+    <div className="lock-page">
       {/* Header */}
       <div style={{ textAlign: 'center' }}>
         <div style={{
-          width: 72, height: 72, borderRadius: 24,
+          width: 72, height: 72, borderRadius: 22,
           margin: '0 auto 16px',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: grad, fontSize: 32,
-          boxShadow: `0 12px 36px ${glow}`,
+          background: badgeBg,
+          border: badgeBorder,
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(229, 189, 108, 0.16)',
           transition: 'transform 0.2s',
           transform: loading ? 'scale(0.95)' : 'scale(1)',
         }}>
-          {loading ? '⏳' : isAdmin ? '🔐' : '👁️'}
+          {loading ? (
+            <span style={{ fontSize: 26 }}>⏳</span>
+          ) : isAdmin ? (
+            <ShieldCheck size={32} color="#F7DB95" />
+          ) : (
+            <Eye size={32} color="#06212E" />
+          )}
         </div>
-        <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--t1)', fontFamily: 'var(--font-num)', letterSpacing: '-0.5px' }}>
-          {isAdmin ? 'Admin Access' : 'Papa — Viewer'}
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: '#FFFFFF', fontFamily: 'var(--font-num)', letterSpacing: '-0.5px' }}>
+          {isAdmin ? t('Admin Access') : t('Papa')}
         </h2>
-        <p style={{ fontSize: 13, color: 'var(--t3)', marginTop: 6, fontWeight: 500 }}>
-          {loading ? 'Verifying…' : 'Enter your PIN to continue'}
+        <p style={{ fontSize: 13, color: 'rgba(226, 232, 240, 0.78)', marginTop: 6, fontWeight: 500 }}>
+          {loading ? 'Verifying…' : t('Enter your PIN to continue')}
         </p>
         {error && (
-          <p style={{ fontSize: 13, color: 'var(--rose)', marginTop: 10, fontWeight: 600 }}>
+          <p style={{ fontSize: 13, color: '#fb7185', marginTop: 10, fontWeight: 600 }}>
             {error}
           </p>
         )}
@@ -81,7 +80,6 @@ export default function LockScreen({ role, onSuccess, onBack }) {
           <div
             key={i}
             className={`pin-dot ${i < pin.length ? 'filled' : ''}`}
-            style={{ '--violet-glow': glow }}
           />
         ))}
       </div>
@@ -109,11 +107,23 @@ export default function LockScreen({ role, onSuccess, onBack }) {
       </div>
 
       <button
-        className="btn btn-ghost btn-sm"
         onClick={onBack}
-        style={{ marginTop: -8 }}
+        style={{
+          marginTop: -6,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '9px 18px',
+          borderRadius: 999,
+          background: 'rgba(255, 255, 255, 0.06)',
+          border: '1px solid rgba(235, 198, 118, 0.3)',
+          color: '#F7DB95',
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
       >
-        ← Back
+        <ArrowLeft size={14} /> {t('Back')}
       </button>
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '../../utils/firebase';
 import { doc, setDoc } from 'firebase/firestore';
+import { useLang } from '../../context/LanguageContext';
 
 const PUBLIC_KEY = 'BNC1YDmTGe5iizK2wu3yFPbunos2VV2ztmNjAT5r4GhfC0NLrGs8BsIrUy4W7JpG6lEO1DJmuAjwoUZzgHi4nQc';
 
@@ -20,6 +21,7 @@ function urlB64ToUint8Array(base64String) {
 }
 
 export default function PushNotificationManager({ role }) {
+  const { t } = useLang();
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
@@ -74,9 +76,9 @@ export default function PushNotificationManager({ role }) {
   if (role !== 'viewer' || subscribed) return null;
 
   return (
-    <div style={{ padding: '12px 16px', background: '#ecfdf5', borderBottom: '1px solid #10b981', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      <div style={{ fontSize: 13, color: '#047857', fontWeight: 600 }}>Enable Push Notifications to get instant updates</div>
-      <button onClick={subscribe} style={{ background: '#10b981', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: 6, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Allow</button>
+    <div className="push-banner no-print">
+      <span>{t('Turn on notifications for new entries & replies')}</span>
+      <button onClick={subscribe}>{t('Allow')}</button>
     </div>
   );
 }

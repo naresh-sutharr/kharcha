@@ -8,7 +8,7 @@ import { hashPin, verifyPin } from '../utils/crypto';
 // ─────────────────────────────────────────────────────────────────
 
 const AuthContext = createContext(null);
-const LOCK_TIMEOUT = 10 * 60 * 1000; // 10 minutes
+export const LOCK_TIMEOUT = 10 * 60 * 1000; // 10 minutes
 
 const PINS = {
   admin:  { key: 'hk_admin_hash',  default: '3120' },

@@ -1,39 +1,106 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useData } from './context/DataContext';
+import { useLang } from './context/LanguageContext';
 import RoleSelect from './components/RoleSelect';
 import LockScreen from './components/LockScreen';
 import BottomNav from './components/shared/BottomNav';
+import { Skeleton } from './components/shared/ui';
+import { Toaster, toast } from './components/shared/toast';
+import { useChatUnread } from './components/shared/useChatUnread';
 
 import { notifyPapaAppOpen } from './utils/notify';
 
 import PushNotificationManager from './components/shared/PushNotificationManager';
 
-// Admin screens
+// Dashboards load with the app; other screens are separate chunks, prefetched when idle.
 import AdminDashboard from './components/admin/AdminDashboard';
-import TransactionFeed from './components/admin/TransactionFeed';
-import QueryThread from './components/admin/QueryThread';
-import Settings from './components/admin/Settings';
-
-// Viewer screens
 import ViewerDashboard from './components/viewer/ViewerDashboard';
-import SpendingCharts from './components/viewer/SpendingCharts';
-import QueryDesk from './components/viewer/QueryDesk';
+
+const loadFeed     = () => import('./components/admin/TransactionFeed');
+const loadInsights = () => import('./components/shared/Insights');
+const loadQueries  = () => import('./components/admin/QueryThread');
+const loadSettings = () => import('./components/admin/Settings');
+const loadAsk      = () => import('./components/viewer/AllViewerQueries');
+
+const TransactionFeed  = lazy(loadFeed);
+const Insights         = lazy(loadInsights);
+const QueryThread      = lazy(loadQueries);
+const Settings         = lazy(loadSettings);
+const AllViewerQueries = lazy(loadAsk);
+
+function ScreenFallback() {
+  return (
+    <div className="page" aria-busy="true">
+      <div className="wrap" style={{ paddingTop: 28 }}>
+        <Skeleton h={12} w={110} />
+        <Skeleton h={28} w={200} style={{ marginTop: 10 }} />
+        <div className="card card-pad" style={{ marginTop: 22, display: 'grid', gap: 14 }}>
+          {[0, 1, 2, 3, 4].map(i => (
+            <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <Skeleton h={40} w={40} r={13} />
+              <div style={{ flex: 1 }}><Skeleton h={13} w="60%" /><Skeleton h={10} w="35%" style={{ marginTop: 8 }} /></div>
+              <Skeleton h={14} w={64} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Shows an in-app alert (and a system notification if the app is in the background) for new incoming chat messages. */
+function useIncomingMessages(role, convs, onOpen) {
+  const { t } = useLang();
+  const known = useRef(null);
+  useEffect(() => {
+    if (!role) { known.current = null; return; }
+    const me = role === 'admin' ? 'admin' : 'viewer';
+    const keys = new Set();
+    const fresh = [];
+    for (const c of convs) {
+      for (const m of c.thread) {
+        const k = `${c.tx.id}|${m.time}|${m.from}`;
+        keys.add(k);
+        if (known.current && !known.current.has(k) && m.from !== me) fresh.push({ m, tx: c.tx });
+      }
+    }
+    known.current = keys;
+    if (!fresh.length) return;
+    const { m, tx } = fresh[fresh.length - 1];
+    const who = me === 'admin' ? t('Papa') : t('Reply');
+    toast(`${who}: ${m.text}`, { type: 'message', sub: tx.note || '', onClick: onOpen });
+    if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted' && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(reg => reg.showNotification(`💬 ${who}`, { body: m.text, tag: `chat-${tx.id}`, icon: '/logo.jpeg' })).catch(() => {});
+    }
+  }, [convs, role, onOpen, t]);
+}
 
 export default function App() {
-  const { role, initialized, loginAsAdmin, loginAsViewer } = useAuth();
-  const { queries, transactions } = useData();
+  const { role, loginAsAdmin, loginAsViewer, logout } = useAuth();
+  const { loading } = useData();
   const [pendingRole, setPendingRole] = useState(null); // role being unlocked
   const [activeTab, setActiveTab] = useState('dashboard');
-  
+  const unread = useChatUnread(role === 'admin' ? 'admin' : 'viewer');
+  const openChats = useCallback(() => setActiveTab('queries'), []);
+  useIncomingMessages(role && !loading ? role : null, unread.convs, openChats);
+
   // Notify admin when papa opens the app
-  React.useEffect(() => {
+  useEffect(() => {
     if (role === 'viewer') {
       notifyPapaAppOpen();
     }
   }, [role]);
 
-
+  // Warm up the other screens once a dashboard is showing.
+  useEffect(() => {
+    if (!role) return undefined;
+    const loaders = role === 'admin' ? [loadFeed, loadInsights, loadQueries, loadSettings] : [loadFeed, loadAsk];
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1200));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const id = idle(() => loaders.forEach(l => l().catch(() => {})));
+    return () => cancel(id);
+  }, [role]);
 
   // Not logged in — show role select or lock screen
   if (!role) {
@@ -50,17 +117,12 @@ export default function App() {
     );
   }
 
-  // Count unread queries for admin badge
-  const pendingQueryCount = role === 'admin'
-    ? Object.values(queries).flat().filter(q => q.from === 'viewer').length
-    : 0;
-
-  // Render active screen
   function renderScreen() {
     if (role === 'admin') {
       if (activeTab === 'dashboard') return <AdminDashboard onTabChange={setActiveTab} />;
       if (activeTab === 'transactions') return <TransactionFeed />;
       if (activeTab === 'fixed') return <TransactionFeed isFixedOnly={true} />;
+      if (activeTab === 'insights') return <Insights />;
       if (activeTab === 'queries') return <QueryThread />;
       if (activeTab === 'settings') return <Settings />;
     }
@@ -74,56 +136,17 @@ export default function App() {
   }
 
   return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
-      <PushNotificationManager role={role} />
-      {renderScreen()}
-      <BottomNav role={role} active={activeTab} onChange={setActiveTab} queryCount={pendingQueryCount} />
-    </div>
-  );
-}
-
-// Viewer all queries screen
-function AllViewerQueries() {
-  const { transactions, queries, addQuery } = useData();
-  const [selectedTx, setSelectedTx] = useState(null);
-  const [text, setText] = useState('');
-
-  const txsWithQueries = transactions.filter(t => (queries[t.id] || []).length > 0);
-  const allTxs = transactions;
-
-  return (
-    <>
-      <div className="page">
-        <h1 style={{ fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Query Desk</h1>
-        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>Your questions & student's replies</p>
-
-        {txsWithQueries.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
-            <p style={{ fontWeight: 700, fontSize: 16 }}>No queries yet</p>
-            <p style={{ fontSize: 13, marginTop: 4 }}>Tap ❓ on any transaction to ask a question</p>
+    <div className={`app-shell role-${role}`}>
+      <BottomNav role={role} active={activeTab} onChange={setActiveTab} queryCount={unread.total} onLock={logout} />
+      <main className="app-main">
+        <PushNotificationManager role={role} />
+        <Suspense fallback={<ScreenFallback />}>
+          <div className="screen" key={activeTab}>
+            {renderScreen()}
           </div>
-        ) : txsWithQueries.map(tx => {
-          const thread = queries[tx.id] || [];
-          return (
-            <div key={tx.id} className="glass" style={{ padding: 16, marginBottom: 16 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{tx.note || tx.category} · ₹{tx.amount.toLocaleString('en-IN')}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
-                {thread.map((msg, i) => (
-                  <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.from === 'viewer' ? 'flex-end' : 'flex-start' }}>
-                    <div className={`query-bubble ${msg.from}`}>{msg.text}</div>
-                  </div>
-                ))}
-              </div>
-              {/* Add follow-up */}
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input className="input" placeholder="Follow up..." style={{ flex: 1, fontSize: 13, padding: '8px 12px' }}
-                  onKeyDown={e => { if (e.key === 'Enter' && e.target.value.trim()) { addQuery(tx.id, 'viewer', e.target.value.trim()); e.target.value = ''; } }} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
+        </Suspense>
+      </main>
+      <Toaster />
+    </div>
   );
 }

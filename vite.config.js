@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'Family Ledger — Hisab Kitab',
         short_name: 'Hisab Kitab',
         description: 'Transparent expense & allowance tracking between student and father',
-        theme_color: '#6366f1',
-        background_color: '#f8fafc',
+        theme_color: '#0b1d2c',
+        background_color: '#f4f1ea',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -23,7 +23,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Original login PNG is kept in /public but served via optimised WebP; don't precache 2 MB.
+        globIgnores: ['**/family-login-bg.png', '**/hero.png', '**/viewer-bg.png', '**/papa-hero.png'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         importScripts: ['/custom-sw.js'],
         runtimeCaching: [
           {

@@ -1,69 +1,65 @@
-import React from 'react';
-import { formatCurrency, formatDate } from '../../utils/export';
+import React, { memo } from 'react';
 import { MessageCircle, Receipt } from 'lucide-react';
 import { CATEGORIES } from '../../context/DataContext';
 import { useLang } from '../../context/LanguageContext';
+import { CatIcon } from './ui';
+import { prettyDate } from '../../utils/finance';
 
-export default function TransactionCard({ tx, queries = [], onTap, onFlag, isViewer }) {
+function TransactionCard({ tx, queries = [], unreadCount = 0, onTap, onFlag, isViewer, showDate = true }) {
   const { lang, t } = useLang();
   const cat = CATEGORIES.find(c => c.id === tx.category) || CATEGORIES[CATEGORIES.length - 1];
   const isCredit = tx.type === 'credit';
   const isFixed = tx.type === 'fixed';
   const hasQuery = queries.length > 0;
-  const unanswered = hasQuery && queries.some(q => q.from === 'viewer' && !queries.find(r => r.from === 'admin' && r.time > q.time));
+  const hasUnread = unreadCount > 0;
 
   const displayNote = lang === 'hi' && tx.note_hi ? tx.note_hi : tx.note;
-  const title = isCredit ? t("Received from Papa") : (displayNote || t(cat.label));
+  const title = isCredit ? t(isViewer ? 'Money you sent' : 'Received from Papa') : (displayNote || t(cat.label));
+  const tag = isCredit ? (cat.label !== 'Misc' ? t(cat.label) : t(isViewer ? 'Mila' : 'Credit')) : isFixed ? `${t(cat.label)} · ${t('Fixed')}` : t(cat.label);
 
   return (
     <div
       className={`tx-card ${tx.type}`}
       onClick={() => onTap && onTap(tx)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => { if (e.key === 'Enter' && onTap) onTap(tx); }}
     >
-      {/* Icon */}
-      <div className="tx-icon" style={{
-        background: isCredit ? 'var(--emerald-bg)' : isFixed ? 'var(--sky-bg)' : 'rgba(0,0,0,0.04)',
-        border: `1px solid ${isCredit ? 'var(--emerald-bdr)' : isFixed ? 'rgba(2,132,199,0.15)' : 'rgba(0,0,0,0.06)'}`,
-      }}>
-        <span>{isCredit ? '💰' : cat.emoji}</span>
-      </div>
+      <CatIcon category={tx.category} type={tx.type} size={40} />
 
-      {/* Info */}
       <div className="tx-info">
         <div className="tx-title">{title}</div>
         <div className="tx-meta">
-          <span>{formatDate(tx.date)}</span>
-          <span style={{ margin:'0 4px' }}>·</span>
-          <span style={{ 
-            background: isCredit ? 'var(--emerald-bg)' : isFixed ? 'var(--sky-bg)' : 'var(--rose-bg)', 
-            color: isCredit ? 'var(--emerald)' : isFixed ? 'var(--sky)' : 'var(--rose)', 
-            padding:'1px 7px', borderRadius:999, fontWeight:600 
-          }}>
-            {t(isCredit ? cat.label !== 'Misc' ? cat.label : 'Credit' : cat.label)}
-          </span>
-          {tx.receipt && <><span style={{ margin:'0 4px' }}>·</span><Receipt size={10} style={{ display:'inline', verticalAlign:'middle', color:'var(--violet)' }}/></>}
+          {showDate && <span>{prettyDate(tx.date, lang, { day: 'numeric', month: 'short' })}{tx.time ? ` · ${tx.time}` : ''}</span>}
+          <span className={`tx-tag ${tx.type}`}>{tag}</span>
+          {tx.receipt && <Receipt size={12} aria-label="Has receipt" style={{ color: 'var(--teal)' }} />}
         </div>
       </div>
 
-      {/* Amount + actions */}
-      <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:6 }}>
+      <div className="tx-side">
         <span className={`tx-amount ${tx.type}`}>
-          {isCredit ? '+' : '−'}{formatCurrency(tx.amount)}
+          {isCredit ? '+' : '−'}₹{Number(tx.amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
         </span>
         {isViewer ? (
-          <button
-            onClick={e => { e.stopPropagation(); onFlag && onFlag(tx); }}
-            style={{ fontSize:11, color:'var(--violet)', background:'var(--violet-light)', border:'1px solid rgba(124,58,237,0.15)', borderRadius:8, padding:'3px 8px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, fontFamily:'var(--font)', fontWeight:600 }}
-          >
-            <MessageCircle size={11}/> {hasQuery ? queries.length : t('Ask')}
-          </button>
+          onFlag && (
+            <button
+              type="button"
+              className="tx-ask"
+              style={hasUnread ? { background: 'var(--expense-bg)', color: 'var(--expense)', borderColor: 'var(--expense-bdr)' } : undefined}
+              onClick={e => { e.stopPropagation(); onFlag(tx); }}
+            >
+              <MessageCircle size={12} /> {hasUnread ? `${unreadCount} ${t('new')}` : (hasQuery ? queries.length : t('Ask'))}
+            </button>
+          )
         ) : hasQuery && (
-          <div style={{ display:'flex', alignItems:'center', gap:4 }}>
-            <div style={{ width:7, height:7, borderRadius:'50%', background: unanswered ? 'var(--rose)' : 'var(--emerald)' }}/>
-            <span style={{ fontSize:10.5, color:'var(--t3)', fontWeight:600 }}>{queries.length}</span>
-          </div>
+          <span className="tx-qstate" title={hasUnread ? 'Unread message' : 'Read'}>
+            <i style={{ background: hasUnread ? '#d6634a' : 'var(--income)' }} />
+            {hasUnread ? unreadCount : queries.length}
+          </span>
         )}
       </div>
     </div>
   );
 }
+
+export default memo(TransactionCard);
