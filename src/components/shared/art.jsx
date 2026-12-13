@@ -2,64 +2,7 @@ import React from 'react';
 
 /* Hand-made SVG illustrations (no image files → instant, crisp, animated with CSS). Decorative only. */
 
-/** Marigold garland (toran) with mango leaves — gently swings. */
-export function Toran({ className = '' }) {
-  const flowers = Array.from({ length: 15 });
-  const drops = [1, 3, 5, 7, 9, 11, 13];
-  return (
-    <svg className={`toran ${className}`} viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <radialGradient id="tMari" cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#ffe27a" /><stop offset="55%" stopColor="#ffab1f" /><stop offset="100%" stopColor="#e9670c" />
-        </radialGradient>
-        <radialGradient id="tMari2" cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#fff2b0" /><stop offset="60%" stopColor="#ffd23f" /><stop offset="100%" stopColor="#f29a0e" />
-        </radialGradient>
-        <linearGradient id="tLeaf" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#5fbf5a" /><stop offset="100%" stopColor="#1f7a3a" />
-        </linearGradient>
-      </defs>
-      <path d="M0 6 Q200 34 400 6" fill="none" stroke="#b5651d" strokeWidth="1.2" opacity=".6" />
-      {flowers.map((_, i) => {
-        const x = (i + 0.5) * (400 / flowers.length);
-        const y = 6 + 28 * (1 - Math.pow((x - 200) / 200, 2)) * 0.95;
-        return <circle key={i} cx={x} cy={y} r="8.5" fill={i % 2 ? 'url(#tMari2)' : 'url(#tMari)'} />;
-      })}
-      {drops.map((k, j) => {
-        const x = (k + 0.5) * (400 / flowers.length);
-        const y = 6 + 28 * (1 - Math.pow((x - 200) / 200, 2)) * 0.95;
-        return (
-          <g key={k} className="toran-drop" style={{ '--d': j, transformOrigin: `${x}px ${y}px` }}>
-            <path d={`M${x} ${y + 6} q-7 12 0 26 q7 -14 0 -26z`} fill="url(#tLeaf)" />
-            <circle cx={x} cy={y + 36} r="4.5" fill="url(#tMari)" />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/** Rangoli-style mandala — slowly rotates. */
-export function Mandala({ className = '', color = '#c9a24d' }) {
-  const petals = Array.from({ length: 16 });
-  return (
-    <svg className={`mandala ${className}`} viewBox="-100 -100 200 200" aria-hidden="true">
-      <g fill="none" stroke={color} strokeWidth="1.1">
-        {[92, 74, 40, 18].map((r) => <circle key={r} r={r} />)}
-        {petals.map((_, i) => (
-          <g key={i} transform={`rotate(${i * 22.5})`}>
-            <path d="M0 -40 C 10 -55, 10 -66, 0 -74 C -10 -66, -10 -55, 0 -40Z" />
-            <path d="M0 -76 C 6 -82, 6 -88, 0 -92 C -6 -88, -6 -82, 0 -76Z" />
-            <path d="M0 -18 C 6 -26, 6 -32, 0 -40 C -6 -32, -6 -26, 0 -18Z" />
-          </g>
-        ))}
-        {petals.map((_, i) => <circle key={`d${i}`} cx="0" cy="-57" r="2" transform={`rotate(${i * 22.5 + 11.25})`} fill={color} />)}
-      </g>
-    </svg>
-  );
-}
-
-/** Wallet bursting with notes and coins. */
+/** Wallet with notes and a coin. */
 export function WalletArt({ className = '' }) {
   return (
     <svg className={`art-wallet ${className}`} viewBox="0 0 140 120" aria-hidden="true">

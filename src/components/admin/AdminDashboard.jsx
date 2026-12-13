@@ -13,7 +13,7 @@ import { Money, EmptyState, Skeleton, CHART_TONES } from '../shared/ui';
 import { BarChart, Donut, ShareBars } from '../shared/charts';
 import { useChatUnread } from '../shared/useChatUnread';
 import { MoneyFX, FaceAvatar } from '../shared/fx';
-import { Toran, WalletArt, PiggyArt, BgOrbs } from '../shared/art';
+import { WalletArt, PiggyArt, BgOrbs } from '../shared/art';
 import {
   periodRange, previousRange, periodInsights, rangeSeries, recurringPayments, monthlySeries,
   toKey, inr, prettyDate, MONTHS_SHORT, MONTHS_SHORT_HI,
@@ -107,7 +107,6 @@ export default function AdminDashboard({ onTabChange }) {
         {/* ═══ COMMAND HEADER ═══ */}
         <BgOrbs tone="cool" />
         <section className="cc-top">
-          <Toran className="cc-toran" />
           <div className="wrap">
             <div className="cc-row">
               <div className="cc-profile">

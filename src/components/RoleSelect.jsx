@@ -4,7 +4,6 @@ import { Settings, ArrowRight, Globe, Lock } from 'lucide-react';
 import { useLang } from '../context/LanguageContext';
 import { LOCK_TIMEOUT } from '../context/AuthContext';
 import { Sparkles } from './shared/fx';
-import { Toran } from './shared/art';
 
 function BrandWalletIcon() {
   return (
@@ -158,7 +157,6 @@ export default function RoleSelect({ onSelectRole }) {
 
   return (
     <div className="login-shell" onClick={() => showMenu && setShowMenu(false)}>
-      <div className="petals" aria-hidden="true">{Array.from({ length: 10 }).map((_, i) => <i key={i} style={{ '--p': i }} />)}</div>
       <div className="login-bokeh" aria-hidden="true">{Array.from({ length: 14 }).map((_, i) => <i key={i} style={{ '--b': i }} />)}</div>
             <div className="login-settings-wrap corner" onClick={(e) => e.stopPropagation()}>
               <button
@@ -201,7 +199,6 @@ export default function RoleSelect({ onSelectRole }) {
           />
           <div className="login-photo-blend" />
           <Sparkles n={8} />
-          <Toran className="login-toran" />
 
           <div className="login-quote" aria-hidden="true">
             <div className="login-quote-text">

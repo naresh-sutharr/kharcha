@@ -2273,19 +2273,7 @@ button.set-row:hover { background: var(--surface-2); }
 .cat-icon.emo > span { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.15)); transition: transform 0.3s var(--spring); }
 .tx-card:hover .cat-icon.emo > span, .conv:hover .cat-icon.emo > span { transform: scale(1.15) rotate(-6deg); }
 
-/* ══ Illustrations & festive motion ══════════════════════════ */
-.toran { position: absolute; left: 0; right: 0; width: 100%; height: 54px; z-index: 4; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25)); }
-.toran-drop { animation: toranSwing 3.2s ease-in-out infinite; animation-delay: calc(var(--d) * -0.4s); }
-@keyframes toranSwing { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
-.hero-toran { top: env(safe-area-inset-top); }
-.login-toran { top: env(safe-area-inset-top); height: 50px; animation: toranDrop 1s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both; }
-.cc-toran { top: env(safe-area-inset-top); height: 40px; opacity: 0.9; }
-.cc-top { padding-top: calc(max(16px, env(safe-area-inset-top)) + 26px); }
-@keyframes toranDrop { from { transform: translateY(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (min-width: 1024px) { .login-toran { width: 54%; } .cc-toran { display: none; } .cc-top { padding-top: 28px; } }
-
-.mandala { display: block; }
-.papa-mandala { position: absolute; z-index: -1; width: 520px; height: 520px; left: 50%; top: -40px; margin-left: -260px; opacity: 0.16; animation: auroraSpin 90s linear infinite; pointer-events: none; }
+/* ══ Illustrations & soft backgrounds ══════════════════════ */
 .papa-body { isolation: isolate; }
 
 .bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -2337,33 +2325,12 @@ button.set-row:hover { background: var(--surface-2); }
 .tile-out .ti.emo { background: linear-gradient(145deg, #ffe9df, #f6a98a); }
 .tile-fix .ti.emo { background: linear-gradient(145deg, #e2eefb, #9fc0e8); }
 
-/* Falling marigold petals on login */
-.petals { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-.petals i {
-  position: absolute; top: -20px; left: calc(4% + var(--p) * 9.6%);
-  width: 10px; height: 14px; border-radius: 60% 0 60% 0;
-  background: linear-gradient(135deg, #ffd23f, #f08a0e);
-  opacity: 0; animation: petalFall calc(7s + (var(--p) * 3 % 5) * 1.2s) linear infinite; animation-delay: calc(1.5s + var(--p) * 0.9s);
-}
-.petals i:nth-child(3n) { background: linear-gradient(135deg, #ff9a7a, #e0453a); width: 8px; height: 11px; }
-@keyframes petalFall {
-  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
-  8% { opacity: 0.95; }
-  50% { transform: translate(30px, 50vh) rotate(220deg); }
-  90% { opacity: 0.8; }
-  100% { transform: translate(-20px, 105vh) rotate(480deg); opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .toran-drop, .papa-mandala, .bg-orbs i, .cc-wallet, .aw-note, .aw-coin, .save-piggy, .pg-coin, .ph-art, .hs-smoke, .hs-win, .petals, .login-toran, .cc-action { animation: none !important; }
-  .petals { display: none; }
+  .bg-orbs i, .cc-wallet, .aw-note, .aw-coin, .save-piggy, .pg-coin, .ph-art, .hs-smoke, .hs-win, .cc-action { animation: none !important; }
 }
 .ms { position: relative; }
 .papa-body { overflow-x: clip; }
 .page { overflow-x: clip; }
-.papa-hero-bar { padding-top: calc(max(12px, env(safe-area-inset-top)) + 44px); }
-.login-settings-wrap.corner { top: calc(env(safe-area-inset-top) + 56px); }
-@media (min-width: 1024px) { .login-settings-wrap.corner { top: 28px; } }
 
 /* ══ No light strip at the top ═══════════════════════════════
    Phone browsers paint the area behind the status bar / overscroll with the page background.

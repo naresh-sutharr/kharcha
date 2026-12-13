@@ -9,7 +9,7 @@ import QueryDesk from './QueryDesk';
 import { Money, EmptyState, Skeleton } from '../shared/ui';
 import { useChatUnread } from '../shared/useChatUnread';
 import { MoneyFX, Ring, Sparkles, FaceAvatar } from '../shared/fx';
-import { Toran, Mandala, BgOrbs } from '../shared/art';
+import { BgOrbs } from '../shared/art';
 import { inr } from '../../utils/finance';
 import MonthStrip from '../shared/MonthStrip';
 import { useViewMonth, useMonthList, setViewMonth, shiftViewMonth } from '../../utils/viewMonth';
@@ -85,7 +85,6 @@ export default function ViewerDashboard({ onTabChange }) {
           <img className="papa-hero-img" src="/family-login-bg-720.webp" srcSet="/family-login-bg-720.webp 720w, /family-login-bg.webp 1199w"
             sizes="(min-width: 640px) 560px, 100vw" alt="" fetchPriority="high" decoding="async" />
           <span className="papa-hero-shade" />
-          <Toran className="hero-toran" />
           <Sparkles n={8} />
           <div className="papa-hero-bar wrap ghar-wrap">
             <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
@@ -100,7 +99,6 @@ export default function ViewerDashboard({ onTabChange }) {
         </section>
 
         <div className="wrap ghar-wrap papa-body">
-          <Mandala className="papa-mandala" />
           <MonthStrip months={months} value={ym} onChange={setViewMonth} lang={lang} ariaLabel={t('Month')} />
 
           {/* ── Baki: big amount on an animated gold-and-teal card (swipe ← → to change month) ── */}
