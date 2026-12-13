@@ -1,10 +1,34 @@
-import React, { useState } from 'react';
-import { Shield, Trash2, Languages, Lock, Timer, Database, Download, Bell, Info, ChevronRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Shield, Trash2, Languages, Lock, Timer, Database, Download, Bell, Info, ChevronRight, Fingerprint } from 'lucide-react';
 import { useAuth, LOCK_TIMEOUT } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useLang } from '../../context/LanguageContext';
 import { toCSV, downloadText, todayKey } from '../../utils/finance';
 import { toast } from '../shared/toast';
+import { bioSupported, bioEnabled, bioEnable, bioDisable } from '../../utils/biometric';
+
+// Fingerprint / Face unlock for one role, on this phone only.
+function BioRow({ role, label, t }) {
+  const [on, setOn] = useState(() => bioEnabled(role));
+  const [ok, setOk] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { bioSupported().then(setOk); }, []);
+  const flip = async () => {
+    if (busy || !ok) return;
+    if (on) { bioDisable(role); setOn(false); toast(t('Fingerprint / Face unlock is off'), { sub: label }); return; }
+    setBusy(true);
+    try { if (await bioEnable(role)) { setOn(true); toast(t('Fingerprint / Face unlock is on'), { sub: label }); } }
+    catch { toast(t('Could not turn on. You can try again from Settings.')); }
+    finally { setBusy(false); }
+  };
+  return (
+    <button className="set-row" onClick={flip} disabled={ok === false} aria-pressed={on}>
+      <span className="si" style={{ background: 'var(--gold-soft)', color: 'var(--gold-deep)' }}><Fingerprint size={18} /></span>
+      <span className="sx">{t('Fingerprint / Face')} · {label}<small>{ok === false ? t('Not available on this phone') : t('On this phone only · PIN still works')}</small></span>
+      <span className={`switch ${on ? 'on' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true"><i /></span>
+    </button>
+  );
+}
 
 export default function Settings() {
   const { changePin, logout } = useAuth();
@@ -87,6 +111,8 @@ export default function Settings() {
               <button className="btn btn-primary btn-full" onClick={handleChangePin}>{t('Update PIN')}</button>
             </div>
           )}
+          <BioRow role="admin" label={t('Admin')} t={t} />
+          <BioRow role="viewer" label={t('Papa')} t={t} />
           <div className="set-row">
             <span className="si" style={{ background: 'var(--gold-soft)', color: 'var(--gold-deep)' }}><Timer size={18} /></span>
             <span className="sx">{t('Auto-lock')}<small>{t('After inactivity')}</small></span>

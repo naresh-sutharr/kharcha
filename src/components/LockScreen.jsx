@@ -1,18 +1,33 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { Delete, ArrowLeft } from 'lucide-react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Delete, ArrowLeft, Fingerprint } from 'lucide-react';
 import { useLang } from '../context/LanguageContext';
-import { FaceAvatar, Sparkles } from './shared/fx';
+import { FaceAvatar } from './shared/fx';
+import { bioEnabled, bioSupported } from '../utils/biometric';
 
-export default function LockScreen({ role, onSuccess, onBack }) {
+const R = 58;                       // progress ring radius
+const C = 2 * Math.PI * R;
+
+export default function LockScreen({ role, onSuccess, onBiometric, onBack }) {
   const { t } = useLang();
   const [pin, setPin]       = useState('');
   const [error, setError]   = useState('');
   const [shake, setShake]   = useState(false);
   const [loading, setLoading] = useState(false);
   const [pressed, setPressed] = useState(null);
+  const [bio, setBio] = useState(false);          // fingerprint/face is on for this role on this phone
+  const [bioBusy, setBioBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const autoTried = useRef(false);
+
+  const fail = useCallback((msg) => {
+    setShake(true);
+    try { navigator.vibrate?.([60, 40, 60]); } catch { /* not supported */ }
+    setError(msg);
+    setTimeout(() => { setShake(false); setPin(''); }, 520);
+  }, []);
 
   const handleKey = useCallback(async (key) => {
-    if (loading) return;
+    if (loading || done) return;
     setPressed(key);
     setTimeout(() => setPressed(p => (p === key ? null : p)), 180);
     if (key === 'del') { setPin(p => p.slice(0, -1)); setError(''); return; }
@@ -21,6 +36,7 @@ export default function LockScreen({ role, onSuccess, onBack }) {
     const newPin = pin + key;
     setPin(newPin);
     setError('');
+    try { navigator.vibrate?.(8); } catch { /* not supported */ }
 
     if (newPin.length >= 4) {
       setLoading(true);
@@ -28,14 +44,34 @@ export default function LockScreen({ role, onSuccess, onBack }) {
       await new Promise(r => setTimeout(r, 260));
       const ok = await onSuccess(newPin);
       setLoading(false);
-      if (!ok) {
-        setShake(true);
-        try { navigator.vibrate?.([60, 40, 60]); } catch { /* not supported */ }
-        setError(t('Wrong PIN. Try again.'));
-        setTimeout(() => { setShake(false); setPin(''); }, 520);
-      }
+      if (ok) setDone(true);
+      else fail(t('Wrong PIN. Try again.'));
     }
-  }, [pin, loading, onSuccess, t]);
+  }, [pin, loading, done, onSuccess, fail, t]);
+
+  const askBio = useCallback(async () => {
+    if (!onBiometric || bioBusy || done) return;
+    setBioBusy(true); setError('');
+    try {
+      const ok = await onBiometric();
+      if (ok) { setDone(true); return; }
+      fail(t('Not recognised. Use your PIN.'));
+    } catch (e) {
+      // Cancelled by the user or not allowed without a tap: just let them tap again or use the PIN.
+      if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') setError(t('Fingerprint / Face not available. Use your PIN.'));
+    } finally { setBioBusy(false); }
+  }, [onBiometric, bioBusy, done, fail, t]);
+
+  // Is fingerprint/face on for this role here? If yes, ask straight away (like banking apps).
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      if (!bioEnabled(role) || !(await bioSupported()) || !live) return;
+      setBio(true);
+      if (!autoTried.current) { autoTried.current = true; setTimeout(() => live && askBio(), 450); }
+    })();
+    return () => { live = false; };
+  }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Physical keyboard support (desktop)
   useEffect(() => {
@@ -48,46 +84,68 @@ export default function LockScreen({ role, onSuccess, onBack }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [handleKey, onBack]);
 
-  const keys = ['1','2','3','4','5','6','7','8','9','','0','del'];
+  const keys = ['1','2','3','4','5','6','7','8','9','bio','0','del'];
   const isAdmin = role === 'admin';
+  const progress = done ? 1 : pin.length / 4;
+  const sub = error ? <span className="lock-err">{error}</span>
+    : done ? <span className="lock-ok">{t('Unlocked')}</span>
+    : bioBusy ? t('Touch the sensor or look at the phone')
+    : loading ? t('Checking…')
+    : t(bio ? 'Use fingerprint / face or enter PIN' : 'Enter your PIN to continue');
 
   return (
-    <div className={`lock-page ${isAdmin ? 'is-admin' : 'is-papa'}`}>
+    <div className={`lock-page ${isAdmin ? 'is-admin' : 'is-papa'} ${done ? 'is-done' : ''}`}>
       <div className="lock-bg" aria-hidden="true">
         <img src="/family-login-bg-720.webp" alt="" />
       </div>
-      <Sparkles n={9} />
+      <div className="lock-glow" aria-hidden="true"><i /><i /><i /></div>
 
       <div className="lock-head">
-        <div className={`lock-avatar ${loading ? 'busy' : ''} ${shake ? 'bad' : ''}`}>
-          <span className="lock-halo" />
+        <div className={`lock-avatar ${loading || bioBusy ? 'busy' : ''} ${shake ? 'bad' : ''}`}>
+          <svg className="lock-ring" viewBox="0 0 128 128" aria-hidden="true">
+            <defs>
+              <linearGradient id="lockRingG" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#fce7b2" /><stop offset="0.55" stopColor="#e4b861" /><stop offset="1" stopColor="#c7933b" />
+              </linearGradient>
+            </defs>
+            <circle className="lr-track" cx="64" cy="64" r={R} />
+            <circle className="lr-fill" cx="64" cy="64" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - progress)} />
+          </svg>
+          <span className="lock-pulse" />
           <FaceAvatar who={isAdmin ? 'son' : 'papa'} size={92} ring={false} />
+          {done && <span className="lock-check" aria-hidden="true">✓</span>}
         </div>
         <h2 className="lock-title">{isAdmin ? t('Admin Access') : t('Papa')}</h2>
-        <p className="lock-sub" aria-live="polite">
-          {error ? <span className="lock-err">{error}</span> : loading ? t('Checking…') : t('Enter your PIN to continue')}
-        </p>
+        <p className="lock-sub" aria-live="polite" key={error || (done ? 'ok' : bioBusy ? 'bio' : loading ? 'chk' : 'idle')}>{sub}</p>
       </div>
 
       {/* PIN Dots */}
-      <div className={`pin-dots ${shake ? 'shake bad' : ''} ${loading ? 'busy' : ''}`} aria-label={`${pin.length} / 4`}>
+      <div className={`pin-dots ${shake ? 'shake bad' : ''} ${loading ? 'busy' : ''} ${done ? 'ok' : ''}`} aria-label={`${pin.length} / 4`}>
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className={`pin-dot ${i < pin.length ? 'filled' : ''}`} style={{ '--d': i }} />
+          <div key={i} className={`pin-dot ${i < pin.length || done ? 'filled' : ''}`} style={{ '--d': i }} />
         ))}
       </div>
 
       {/* Keypad */}
       <div className="keypad">
         {keys.map((key, i) => {
-          if (key === '') return <div key={i} className="key key-empty" />;
+          if (key === 'bio') {
+            if (!bio) return <div key={i} className="key key-empty" />;
+            return (
+              <button key={i} className={`key bio ${bioBusy ? 'scan' : ''}`} style={{ '--k': i }} onClick={askBio} disabled={loading || done}
+                aria-label={t('Unlock with fingerprint / face')}>
+                <Fingerprint size={26} />
+              </button>
+            );
+          }
           if (key === 'del') return (
-            <button key={i} className={`key del ${pressed === 'del' ? 'hit' : ''}`} onClick={() => handleKey('del')} disabled={loading} aria-label="Delete">
+            <button key={i} className={`key del ${pressed === 'del' ? 'hit' : ''}`} style={{ '--k': i }} onClick={() => handleKey('del')} disabled={loading || done} aria-label="Delete">
               <Delete size={20} />
             </button>
           );
           return (
             <button key={i} className={`key ${pressed === key ? 'hit' : ''}`} style={{ '--k': i }}
-              onClick={() => handleKey(key)} disabled={pin.length >= 4 || loading}>
+              onClick={() => handleKey(key)} disabled={pin.length >= 4 || loading || done}>
               {key}
             </button>
           );

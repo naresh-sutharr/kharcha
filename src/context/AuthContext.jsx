@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { hashPin, verifyPin } from '../utils/crypto';
+import { bioVerify } from '../utils/biometric';
 
 // ─────────────────────────────────────────────────────────────────
 //  AUTH — 100% local, zero network calls. Instant login always.
@@ -67,6 +68,14 @@ export function AuthProvider({ children }) {
     return false;
   }
 
+  // Fingerprint / Face shortcut (added). The PIN path above is unchanged.
+  async function loginWithBiometric(forRole) {
+    if (forRole !== 'admin' && forRole !== 'viewer') return false;
+    const ok = await bioVerify(forRole);
+    if (ok) { setRole(forRole); return true; }
+    return false;
+  }
+
   async function changePin(forRole, oldPin, newPin) {
     const hash = await getPinHash(forRole);
     const valid = await verifyPin(oldPin, hash);
@@ -80,7 +89,7 @@ export function AuthProvider({ children }) {
   function logout() { setRole(null); }
 
   return (
-    <AuthContext.Provider value={{ role, initialized: true, loginAsAdmin, loginAsViewer, changePin, logout }}>
+    <AuthContext.Provider value={{ role, initialized: true, loginAsAdmin, loginAsViewer, loginWithBiometric, changePin, logout }}>
       {children}
     </AuthContext.Provider>
   );

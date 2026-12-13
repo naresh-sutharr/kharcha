@@ -15,6 +15,7 @@ import { notifyPapaAppOpen } from './utils/notify';
 import PushNotificationManager from './components/shared/PushNotificationManager';
 import NetBanner from './components/shared/NetBanner';
 import WhatsNew from './components/shared/WhatsNew';
+import BioOffer from './components/shared/BioOffer';
 import { setViewMonth } from './utils/viewMonth';
 
 // Dashboards load with the app; other screens are separate chunks, prefetched when idle.
@@ -81,7 +82,7 @@ function useIncomingMessages(role, convs, onOpen) {
 }
 
 export default function App() {
-  const { role, loginAsAdmin, loginAsViewer, logout } = useAuth();
+  const { role, loginAsAdmin, loginAsViewer, loginWithBiometric, logout } = useAuth();
   const { loading } = useData();
   const [pendingRole, setPendingRole] = useState(null); // role being unlocked
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -129,6 +130,7 @@ export default function App() {
           const ok = pendingRole === 'admin' ? await loginAsAdmin(pin) : await loginAsViewer(pin);
           return ok;
         }}
+        onBiometric={() => loginWithBiometric(pendingRole)}
         onBack={() => setPendingRole(null)}
       /></>
     );
@@ -165,6 +167,7 @@ export default function App() {
       </main>
       <NetBanner />
       <WhatsNew role={role} />
+      <BioOffer key={role} role={role} />
       <Toaster />
     </div>
   );
