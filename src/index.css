@@ -2467,54 +2467,51 @@ button.set-row:disabled { opacity: 0.55; cursor: default; }
   .lock-glow i, .lock-avatar, .lock-pulse, .lock-page .key, .bio-scan, .lock-page .key.bio.scan svg { animation: none !important; }
 }
 
-/* ══ Admin: fingerprint + PIN (two steps) ════════════════════ */
-.lock-steps { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; animation: rise 0.5s var(--ease-out) 0.2s both; }
-.ls-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 99px; font-size: 12px; font-weight: 700; color: rgba(226, 232, 240, 0.6); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); transition: all 0.3s; }
-.ls-step::first-letter { font-family: var(--font-num); }
-.ls-step > svg, .ls-step { line-height: 1; }
-.ls-step.on { color: #fae3ab; border-color: rgba(249, 224, 158, 0.5); background: rgba(228, 184, 97, 0.14); }
-.ls-step.ok { color: #9ee6c2; border-color: rgba(111, 211, 162, 0.5); background: rgba(47, 179, 122, 0.16); }
-.lock-steps > i { width: 22px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); position: relative; overflow: hidden; }
-.lock-steps > i.ok { background: #6fd3a2; }
-
-.keypad.locked { opacity: 0.32; filter: saturate(0.4); pointer-events: none; transition: opacity 0.4s, filter 0.4s; }
-.keypad { transition: opacity 0.4s, filter 0.4s; }
-.pin-dots.locked { opacity: 0.35; }
-
-.fp-pad { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: none; cursor: pointer; padding: 4px 18px 0; color: #fae3ab; animation: rise 0.6s var(--ease-out) 0.55s both; -webkit-tap-highlight-color: transparent; }
+/* ══ Admin: decorative fingerprint pad (under the keypad) ════ */
+.fp-pad { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: none; cursor: pointer; padding: 2px 18px 0; color: #fae3ab; animation: rise 0.6s var(--ease-out) 0.55s both; -webkit-tap-highlight-color: transparent; }
 .fp-pad:disabled { cursor: default; }
-.fp-core { position: relative; width: 76px; height: 76px; border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden;
+.fp-core { position: relative; width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden;
   background: radial-gradient(circle at 50% 35%, rgba(250, 227, 171, 0.22), rgba(255, 255, 255, 0.04) 70%);
   border: 1.5px solid rgba(249, 224, 158, 0.6); box-shadow: 0 0 0 6px rgba(228, 184, 97, 0.08), 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(250, 227, 171, 0.15);
-  transition: transform 0.25s var(--spring), border-color 0.3s, background 0.3s, box-shadow 0.3s; }
-.fp-core svg { filter: drop-shadow(0 0 8px rgba(250, 227, 171, 0.65)); transition: color 0.3s; }
+  transition: transform 0.25s var(--spring), border-color 0.3s, background 0.3s, box-shadow 0.3s, color 0.3s; }
+.fp-core svg { filter: drop-shadow(0 0 8px rgba(250, 227, 171, 0.65)); }
 .fp-pad:active:not(:disabled) .fp-core { transform: scale(0.92); }
-.fp-ring { position: absolute; top: 4px; left: 50%; width: 76px; height: 76px; margin-left: -38px; border-radius: 50%; border: 1.5px solid rgba(249, 224, 158, 0.45); animation: fpRipple 2.4s ease-out infinite; pointer-events: none; }
+.fp-ring { position: absolute; top: 2px; left: 50%; width: 70px; height: 70px; margin-left: -35px; border-radius: 50%; border: 1.5px solid rgba(249, 224, 158, 0.45); animation: fpRipple 2.4s ease-out infinite; pointer-events: none; }
 .fp-ring.r2 { animation-delay: 1.2s; }
 @keyframes fpRipple { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.7); opacity: 0; } }
 .fp-line { position: absolute; left: 14%; right: 14%; height: 2px; top: 18%; opacity: 0; background: linear-gradient(90deg, transparent, #fff3cf, transparent); box-shadow: 0 0 12px #fae3ab; }
-.fp-pad.scan .fp-line { opacity: 1; animation: bioLine 1.1s ease-in-out infinite; }
+.fp-pad.scan .fp-line { opacity: 1; animation: bioLine 0.65s ease-in-out infinite; }
 .fp-pad.scan .fp-core { border-color: #fae3ab; box-shadow: 0 0 0 8px rgba(228, 184, 97, 0.16), 0 0 30px rgba(250, 227, 171, 0.45), inset 0 0 22px rgba(250, 227, 171, 0.3); }
-.fp-pad.ok { color: #9ee6c2; }
-.fp-pad.ok .fp-core { border-color: #6fd3a2; background: radial-gradient(circle at 50% 35%, rgba(111, 211, 162, 0.3), rgba(47, 179, 122, 0.08) 70%); box-shadow: 0 0 0 6px rgba(111, 211, 162, 0.14), 0 0 26px rgba(111, 211, 162, 0.45); animation: popIn 0.45s var(--spring); }
-.fp-pad.ok .fp-core svg { filter: drop-shadow(0 0 8px rgba(111, 211, 162, 0.8)); }
-.fp-pad.ok .fp-ring { display: none; }
-.fp-pad.bad .fp-core { border-color: #ff8a70; color: #ff9d84; animation: lockShakeX 0.45s; }
-@keyframes lockShakeX { 0%, 100% { translate: 0 0; } 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
+.fp-pad.bad { color: #ff9d84; }
+.fp-pad.bad .fp-core { border-color: #ff8a70; background: radial-gradient(circle at 50% 35%, rgba(255, 120, 90, 0.28), rgba(224, 97, 74, 0.08) 70%); box-shadow: 0 0 0 6px rgba(255, 120, 90, 0.14), 0 0 26px rgba(255, 120, 90, 0.45); animation: fpShake 0.45s; }
+.fp-pad.bad .fp-core svg { filter: drop-shadow(0 0 8px rgba(255, 120, 90, 0.8)); }
+.fp-pad.bad .fp-ring, .fp-pad.scan .fp-ring { display: none; }
+@keyframes fpShake { 0%, 100% { translate: 0 0; } 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
 .fp-label { font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; color: inherit; opacity: 0.9; }
-
-/* Two-step screen holds more — tighten so it fits phones */
-.lock-page.two-step { gap: 14px; }
-.lock-page.two-step .lock-avatar { width: 108px; height: 108px; margin-bottom: 8px; }
-.lock-page.two-step .lock-avatar .face-av { transform: scale(0.84); }
-.lock-page.two-step .keypad { gap: 10px; }
-.lock-page.two-step .key { width: 62px; height: 62px; }
-.lock-page.two-step .lock-back { margin-top: 0; }
 @media (max-height: 760px) {
-  .lock-page.two-step .lock-avatar { width: 88px; height: 88px; }
-  .lock-page.two-step .lock-avatar .face-av { transform: scale(0.7); }
-  .lock-page.two-step .key { width: 56px; height: 56px; font-size: 20px; }
-  .fp-core, .fp-ring { width: 64px; height: 64px; }
-  .fp-ring { margin-left: -32px; }
+  .fp-core, .fp-ring { width: 60px; height: 60px; }
+  .fp-ring { margin-left: -30px; }
 }
-@media (prefers-reduced-motion: reduce) { .fp-ring, .fp-line, .lock-steps { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .fp-ring, .fp-line { animation: none !important; } }
+
+/* Admin: PIN starts blurred; the fingerprint pad sits under it. Touch → scan → mismatch → PIN clears. */
+.pin-stage { display: flex; flex-direction: column; align-items: center; gap: 26px; transition: filter 0.6s var(--ease-out), opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out); }
+.lock-page.is-admin .pin-stage { gap: 18px; }
+.pin-stage.blurred { filter: blur(3.5px) saturate(0.7); opacity: 0.6; transform: scale(0.97); pointer-events: none; user-select: none; }
+.pin-stage.shown { filter: none; opacity: 1; transform: none; }
+.fp-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: -4px; }
+.fp-wrap .fp-pad { padding-top: 2px; }
+.try-pin { background: none; border: none; cursor: pointer; padding: 6px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 700; color: rgba(226, 232, 240, 0.85); text-decoration: underline; text-decoration-color: rgba(250, 227, 171, 0.5); text-underline-offset: 4px; animation: fadeIn 0.4s ease 0.8s both; }
+.try-pin:hover { color: #fae3ab; }
+.lock-page.is-admin { gap: 18px; }
+.lock-page.is-admin .lock-avatar { width: 112px; height: 112px; }
+.lock-page.is-admin .lock-avatar .face-av { transform: scale(0.86); }
+.lock-page.is-admin .keypad { gap: 12px; }
+.lock-page.is-admin .key { width: 62px; height: 62px; }
+@media (max-height: 760px) {
+  .lock-page.is-admin { gap: 12px; padding-top: 10px; }
+  .lock-page.is-admin .lock-avatar { width: 88px; height: 88px; }
+  .lock-page.is-admin .lock-avatar .face-av { transform: scale(0.7); }
+  .lock-page.is-admin .key { width: 54px; height: 54px; font-size: 20px; }
+  .lock-page.is-admin .keypad { gap: 9px; }
+}

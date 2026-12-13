@@ -47,11 +47,11 @@ export default function BioOffer({ role }) {
           <span className="bio-scan" />
           <Fingerprint size={40} strokeWidth={1.6} />
         </div>
-        <h2>{role === 'admin' ? t('Lock Admin with your fingerprint') : t('Open faster next time')}</h2>
-        <p className="wn-sub">{role === 'admin' ? t('Even someone who knows the PIN cannot open Admin') : t('Use your fingerprint or face instead of the PIN')}</p>
+        <h2>{t('Open faster next time')}</h2>
+        <p className="wn-sub">{t('Use your fingerprint or face instead of the PIN')}</p>
         <ul>
           <li style={{ '--i': 0 }}><span><ScanFace size={18} /></span>{t('Only for')} {who} — {t('on this phone only')}</li>
-          <li style={{ '--i': 1 }}><span><Fingerprint size={18} /></span>{role === 'admin' ? t('Extra safe: fingerprint AND PIN, every time') : t('Your PIN will still work')}</li>
+          <li style={{ '--i': 1 }}><span><Fingerprint size={18} /></span>{t('Your PIN will still work')}</li>
         </ul>
         <button className="wn-btn" onClick={turnOn} disabled={busy}>{busy ? t('Checking…') : t('Turn on')}</button>
         <button className="bio-later" onClick={later}>{t('Not now')}</button>
